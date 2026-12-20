@@ -3,25 +3,33 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>เกมการ์ดต่อสู้ออนไลน์</title>
+<title>HXRO — Dawn of Freedom | เกมการ์ด</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
-:root{--night:#0f1a24;--panel:#1a2a3a;--line:#2e4356;--text:#e9eef2;--mute:#8fa3b3;--gold:#f0b840;
---attack:#d6455d;--defense:#3f86d6;--support:#34b37f}
+:root{--night:#141d25;--panel:#1d2a35;--line:#34495a;--text:#e8edf1;--mute:#8da0ae;--gold:#c9a24b;
+--us:#3a6cc0;--ussr:#b3202a;
+--attack:#c8553d;--defense:#2f8f9d;--support:#7aa84a}
 *{box-sizing:border-box}
 body{margin:0;background:var(--night);color:var(--text);font-family:'Kanit',system-ui,sans-serif;min-height:100vh}
 button{font-family:inherit;cursor:pointer}
 [hidden]{display:none!important}
 
-#lobby{max-width:380px;margin:12vh auto;padding:28px;background:var(--panel);border:1px solid var(--line);border-radius:16px}
-#lobby h1{margin:0 0 6px;font-size:26px}
-#lobby p{margin:0 0 18px;color:var(--mute)}
-#lobby input{width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);background:#0f1a24;color:var(--text);font:inherit;margin-bottom:10px}
+#lobby{max-width:460px;margin:8vh auto;padding:28px;background:var(--panel);border:1px solid var(--line);border-radius:16px;border-top:4px solid var(--gold)}
+#lobby h1{margin:0;font-size:30px;letter-spacing:.5px}
+#lobby .sub{margin:2px 0 20px;color:var(--gold);font-size:14px}
+#lobby label{display:block;margin:0 0 6px;color:var(--mute);font-size:14px}
+#lobby input{width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);background:#0f171e;color:var(--text);font:inherit;margin-bottom:14px}
+.factions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px}
+.fbtn{padding:14px 12px;border-radius:12px;border:2px solid var(--line);background:#0f171e;color:var(--text);text-align:left;font-size:15px}
+.fbtn b{display:block;font-size:18px;margin-bottom:4px}
+.fbtn small{color:var(--mute);line-height:1.3;display:block}
+.fbtn[data-f=us].on{border-color:var(--us);box-shadow:0 0 0 3px #3a6cc055}
+.fbtn[data-f=ussr].on{border-color:var(--ussr);box-shadow:0 0 0 3px #b3202a55}
 .row{display:flex;gap:8px}
-.btn{border:0;border-radius:10px;padding:12px 16px;font-weight:600;font-size:16px;background:var(--gold);color:#201600}
-.btn.alt{background:#2b4258;color:var(--text)}
+.btn{border:0;border-radius:10px;padding:12px 16px;font-weight:600;font-size:16px;background:var(--gold);color:#241a05}
+.btn.alt{background:#2e4356;color:var(--text)}
 .btn:disabled{opacity:.4;cursor:not-allowed}
 #lobbyMsg{min-height:24px;margin-top:14px;color:var(--gold)}
 
@@ -30,21 +38,24 @@ button{font-family:inherit;cursor:pointer}
 #turn{font-weight:700;font-size:18px;color:var(--text)}
 #turn.mine{color:var(--gold)}
 
-.arena{position:relative;height:310px;border-radius:16px;overflow:hidden;border:1px solid var(--line);
-background:linear-gradient(#142536 0 64%,#1f3a50 64%)}
-.plate{position:absolute;top:12px;width:38%}
+.arena{position:relative;height:320px;border-radius:16px;overflow:hidden;border:1px solid var(--line);
+background:linear-gradient(#1a2a3d 0,#31465c 58%,#2b3c4c 58%,#1f2c38 100%)}
+.sky{position:absolute;left:0;bottom:36%;width:100%;height:42%}
+.place{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);font-size:12px;color:var(--mute)}
+.plate{position:absolute;top:12px;width:38%;padding-top:6px;border-top:3px solid var(--fc,var(--line))}
 .plate.me{left:14px}.plate.opp{right:14px;text-align:right}
-.plate .nm{font-weight:600;margin-bottom:4px}
-.hp{height:12px;background:#0a121a;border-radius:6px;overflow:hidden}
-.hp i{display:block;height:100%;width:100%;background:var(--support);transition:width .5s}
+.plate .nm{font-weight:600}
+.plate .fac{font-size:12px;color:var(--mute);margin-bottom:4px}
+.hp{height:12px;background:#0a1117;border-radius:6px;overflow:hidden}
+.hp i{display:block;height:100%;width:100%;background:var(--fc,var(--support));transition:width .5s}
 .hpt{font-size:13px;color:var(--mute);margin-top:3px}
-.blk{display:inline-block;margin-left:6px;color:#8cc2ff;font-weight:600}
-.fighter{position:absolute;bottom:30px;width:150px;height:180px}
+.blk{display:inline-block;margin-left:6px;color:#9bd0d8;font-weight:600}
+.fighter{position:absolute;bottom:34px;width:150px;height:180px}
 .fighter.me{left:15%;--dir:1}.fighter.opp{right:15%;--dir:-1}
 .sprite{width:100%;height:100%}
 .opp .sprite svg{transform:scaleX(-1)}
 .sprite svg{width:100%;height:100%;overflow:visible}
-.sword,.shield{transform-origin:88px 80px}
+.sword{transform-origin:88px 80px}
 .shield{transform-origin:43px 100px}
 
 .sprite.attack{animation:lunge .65s ease-in-out}
@@ -61,29 +72,30 @@ background:linear-gradient(#142536 0 64%,#1f3a50 64%)}
 
 .float{position:absolute;left:50%;top:-6px;font-weight:700;font-size:26px;pointer-events:none;animation:rise 1s forwards;white-space:nowrap}
 @keyframes rise{from{transform:translate(-50%,0);opacity:1}to{transform:translate(-50%,-50px);opacity:0}}
-#played{position:absolute;left:50%;top:54px;transform:translateX(-50%) scale(.9);opacity:0;transition:opacity .25s,transform .25s;pointer-events:none}
+#played{position:absolute;left:50%;top:60px;transform:translateX(-50%) scale(.9);opacity:0;transition:opacity .25s,transform .25s;pointer-events:none}
 #played.show{opacity:1;transform:translateX(-50%) scale(1)}
 
 .bar{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:12px 0;flex-wrap:wrap}
 .pips{display:flex;gap:6px;align-items:center}
-.pip{width:16px;height:16px;border-radius:50%;background:var(--gold);box-shadow:0 0 8px #f0b84088}
+.pip{width:16px;height:16px;border-radius:50%;background:var(--gold);box-shadow:0 0 8px #c9a24b88}
 .pips small,#counts{color:var(--mute);font-size:14px}
 
 .hand{display:flex;gap:10px;justify-content:center;overflow-x:auto;padding:20px 8px 10px}
 .card{position:relative;flex:0 0 auto;width:118px;height:170px;border-radius:12px;border:2px solid var(--c);
-background:linear-gradient(180deg,var(--c) 0 36%,#223445 36%);color:var(--text);font:inherit;padding:8px;
+background:linear-gradient(180deg,var(--c) 0 36%,#243543 36%);color:var(--text);font:inherit;padding:8px;
 display:flex;flex-direction:column;align-items:center;text-align:center;transition:transform .15s}
 .t-attack{--c:var(--attack)}.t-defense{--c:var(--defense)}.t-support{--c:var(--support)}
-.card .cost{position:absolute;top:-10px;left:-10px;width:28px;height:28px;border-radius:50%;background:var(--gold);color:#201600;font-weight:700;display:grid;place-items:center}
+.card .cost{position:absolute;top:-10px;left:-10px;width:28px;height:28px;border-radius:50%;background:var(--gold);color:#241a05;font-weight:700;display:grid;place-items:center}
+.card .rank{position:absolute;top:6px;right:6px;min-width:22px;padding:0 5px;height:20px;border-radius:5px;background:#0f171ecc;color:var(--gold);font-size:12px;font-weight:700;display:grid;place-items:center}
 .card .ico{font-size:34px;line-height:50px;height:52px}
-.card b{margin-top:14px;font-size:17px}
+.card b{margin-top:14px;font-size:16px;line-height:1.15}
 .card .txt{margin-top:6px;font-size:13px;color:#c8d4dd}
 button.card:hover:not(:disabled){transform:translateY(-12px)}
 button.card:disabled{opacity:.45;cursor:not-allowed}
-button.card:focus-visible,.btn:focus-visible{outline:3px solid #fff;outline-offset:2px}
+button.card:focus-visible,.btn:focus-visible,.fbtn:focus-visible{outline:3px solid #fff;outline-offset:2px}
 
-#banner{position:fixed;inset:0;background:#0009;display:grid;place-items:center;z-index:5}
-#banner div{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:32px 40px;text-align:center}
+#banner{position:fixed;inset:0;background:#000a;display:grid;place-items:center;z-index:5}
+#banner div{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:32px 40px;text-align:center;border-top:4px solid var(--gold)}
 #banner h2{margin:0 0 8px;font-size:32px}
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01s!important;transition-duration:.01s!important}}
 </style>
@@ -91,9 +103,15 @@ button.card:focus-visible,.btn:focus-visible{outline:3px solid #fff;outline-offs
 <body>
 
 <div id="lobby">
-  <h1>เกมการ์ดต่อสู้</h1>
-  <p>ตั้งชื่อ แล้วสร้างห้องหรือเข้าห้องของเพื่อน</p>
+  <h1>HXRO — Dawn of Freedom</h1>
+  <div class="sub">เกมการ์ดต่อสู้ออนไลน์ 2 ผู้เล่น</div>
+  <label for="name">ชื่อของคุณ</label>
   <input id="name" placeholder="ชื่อของคุณ" maxlength="16">
+  <label>เลือกฝ่าย</label>
+  <div class="factions">
+    <button class="fbtn on" data-f="us"><b>H.E.R.O.</b><small>สหรัฐอเมริกา เน้นเกราะและการกู้ภัย</small></button>
+    <button class="fbtn" data-f="ussr"><b>S.T.A.R.</b><small>สหภาพโซเวียต เน้นดาเมจสูง เกราะบาง</small></button>
+  </div>
   <button class="btn" id="create" style="width:100%;margin-bottom:14px">สร้างห้องใหม่</button>
   <div class="row">
     <input id="code" placeholder="รหัสห้อง 4 ตัว" maxlength="4" style="margin:0">
@@ -105,10 +123,11 @@ button.card:focus-visible,.btn:focus-visible{outline:3px solid #fff;outline-offs
 <div id="game" hidden>
   <div class="top"><span>ห้อง <b id="room"></b></span><span id="turn"></span></div>
   <section class="arena">
-    <div class="plate me"><div class="nm" id="nameMe"></div><div class="hp"><i id="hpMe"></i></div><div class="hpt"><span id="hptMe"></span><span class="blk" id="blkMe"></span></div></div>
-    <div class="plate opp"><div class="nm" id="nameOpp"></div><div class="hp"><i id="hpOpp"></i></div><div class="hpt"><span id="hptOpp"></span><span class="blk" id="blkOpp"></span></div></div>
-    <div class="fighter me" id="fMe"><div class="sprite" id="sprMe"></div></div>
-    <div class="fighter opp" id="fOpp"><div class="sprite" id="sprOpp"></div></div>
+    <svg class="sky" id="sky" viewBox="0 0 800 140" preserveAspectRatio="none"></svg>
+    <div class="plate me" id="plMe"><div class="nm" id="nameMe"></div><div class="fac" id="facMe"></div><div class="hp"><i id="hpMe"></i></div><div class="hpt"><span id="hptMe"></span><span class="blk" id="blkMe"></span></div></div>
+    <div class="plate opp" id="plOpp"><div class="nm" id="nameOpp"></div><div class="fac" id="facOpp"></div><div class="hp"><i id="hpOpp"></i></div><div class="hpt"><span id="hptOpp"></span><span class="blk" id="blkOpp"></span></div></div>
+    <div class="fighter me"><div class="sprite" id="sprMe"></div></div>
+    <div class="fighter opp"><div class="sprite" id="sprOpp"></div></div>
     <div id="played"></div>
   </section>
   <div class="bar">
@@ -125,23 +144,49 @@ button.card:focus-visible,.btn:focus-visible{outline:3px solid #fff;outline-offs
 const $ = s => document.querySelector(s);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const TYPE = { attack: { ico: '⚔️', cls: 't-attack' }, defense: { ico: '🛡️', cls: 't-defense' }, support: { ico: '✨', cls: 't-support' } };
-let ws, S = null, queue = Promise.resolve();
+const FCOLOR = { us: '#3a6cc0', ussr: '#b3202a' };
+let ws, S = null, faction = 'us', queue = Promise.resolve();
 
-function figure(armor, dark) {
+document.querySelectorAll('.fbtn').forEach(b => b.onclick = () => {
+  faction = b.dataset.f;
+  document.querySelectorAll('.fbtn').forEach(x => x.classList.toggle('on', x === b));
+});
+
+// ตัวละคร 2D ของแต่ละฝ่าย: H.E.R.O. ชุดน้ำเงินมีตรากากบาททอง / S.T.A.R. ชุดกรมท่ามีดาวแดงและหมวกทหาร
+function figure(f) {
+  const us = f === 'us';
+  const suit = us ? '#3a5fa8' : '#1d2a4a', dark = us ? '#233a6b' : '#111a30', trim = '#c9a24b', cape = us ? '#b8323a' : '#8c1c2a';
+  const emblem = us
+    ? `<g fill="${trim}"><rect x="66" y="80" width="8" height="24" rx="2"/><rect x="58" y="88" width="24" height="8" rx="2"/></g>`
+    : `<polygon points="70,80 73.5,89 83,89 75.5,95 78,104 70,98.5 62,104 64.5,95 57,89 66.5,89" fill="#d23b3b" stroke="${trim}" stroke-width="1.5"/>`;
+  const head = us
+    ? `<path d="M50 50a20 20 0 0 1 40 0q-10-7-20-7-12 0-20 7z" fill="#6b4a2b"/>`
+    : `<path d="M50 52a20 20 0 0 1 40 0q-10-6-20-6-12 0-20 6z" fill="#2b2b33"/><path d="M48 42h44v-4a22 15 0 0 0-44 0z" fill="#0d1424"/><rect x="46" y="41" width="54" height="5" rx="2" fill="#0d1424"/><rect x="48" y="38" width="44" height="3" fill="${cape}"/>`;
   return `<svg viewBox="0 0 140 170">
   <ellipse cx="70" cy="162" rx="36" ry="6" fill="#0006"/>
+  <path d="M52 70Q18 100 24 152L48 142 52 104z" fill="${cape}"/>
   <rect x="52" y="118" width="14" height="42" rx="4" fill="${dark}"/><rect x="74" y="118" width="14" height="42" rx="4" fill="${dark}"/>
-  <rect x="48" y="68" width="44" height="56" rx="10" fill="${armor}"/><rect x="48" y="104" width="44" height="8" fill="${dark}"/>
-  <circle cx="70" cy="50" r="20" fill="#efc7a0"/>
-  <path d="M50 50a20 20 0 0 1 40 0z" fill="${dark}"/><circle cx="79" cy="54" r="2.6" fill="#1a1a1a"/>
-  <g class="shield"><path d="M28 80h30v24q0 16-15 22-15-6-15-22z" fill="${dark}" stroke="#fff6" stroke-width="2"/><path d="M43 86v34" stroke="#fff5" stroke-width="2"/></g>
-  <g class="sword"><rect x="88" y="74" width="26" height="10" rx="5" fill="${armor}"/><rect x="110" y="28" width="8" height="66" rx="2" fill="#dfe8ee"/><rect x="104" y="90" width="20" height="6" rx="2" fill="#f0b840"/></g>
+  <rect x="48" y="68" width="44" height="56" rx="10" fill="${suit}"/><rect x="48" y="104" width="44" height="8" fill="${trim}"/>
+  ${emblem}
+  <circle cx="70" cy="50" r="20" fill="#efc7a0"/>${head}<circle cx="79" cy="54" r="2.6" fill="#1a1a1a"/>
+  <g class="shield"><path d="M28 80h30v24q0 16-15 22-15-6-15-22z" fill="${dark}" stroke="${trim}" stroke-width="2"/><path d="M43 86v34" stroke="#fff5" stroke-width="2"/></g>
+  <g class="sword"><rect x="88" y="74" width="26" height="10" rx="5" fill="${suit}"/><rect x="110" y="28" width="8" height="66" rx="2" fill="#dfe8ee"/><rect x="104" y="90" width="20" height="6" rx="2" fill="${trim}"/></g>
   </svg>`;
+}
+
+function skyline() {
+  let r = '';
+  for (let i = 0; i < 20; i++) {
+    const h = 40 + (i * 37) % 90, w = 34;
+    r += `<rect x="${i * 40}" y="${140 - h}" width="${w}" height="${h}" fill="#141f2b"/>`;
+    if (i % 5 === 2) r += `<rect x="${i * 40 + 15}" y="${140 - h - 22}" width="4" height="22" fill="#141f2b"/>`;
+  }
+  return r;
 }
 
 function cardHTML(c, tag) {
   const t = TYPE[c.type];
-  return `<${tag} class="card ${t.cls}"><span class="cost">${c.cost}</span><span class="ico">${t.ico}</span><b>${c.name}</b><span class="txt">${c.text}</span></${tag}>`;
+  return `<${tag} class="card ${t.cls}"><span class="cost">${c.cost}</span><span class="rank">${c.rank}</span><span class="ico">${t.ico}</span><b>${c.name}</b><span class="txt">${c.text}</span></${tag}>`;
 }
 
 function connect(then) {
@@ -153,8 +198,8 @@ function connect(then) {
 const sendMsg = m => ws.send(JSON.stringify(m));
 function start(m) { ws && ws.readyState === 1 ? sendMsg(m) : connect(() => sendMsg(m)); }
 const nm = () => $('#name').value.trim() || 'ผู้เล่น';
-$('#create').onclick = () => start({ type: 'create', name: nm() });
-$('#join').onclick = () => start({ type: 'join', name: nm(), code: $('#code').value.trim().toUpperCase() });
+$('#create').onclick = () => start({ type: 'create', name: nm(), faction });
+$('#join').onclick = () => start({ type: 'join', name: nm(), faction, code: $('#code').value.trim().toUpperCase() });
 $('#end').onclick = () => sendMsg({ type: 'end' });
 
 function banner(t, s) { $('#bTitle').textContent = t; $('#bSub').textContent = s; $('#banner').hidden = false; }
@@ -166,8 +211,11 @@ async function handle(m) {
   else if (m.type === 'state') {
     if (!S) {
       $('#lobby').hidden = true; $('#game').hidden = false;
-      $('#sprMe').innerHTML = figure('#2fb5a8', '#1d6f69');
-      $('#sprOpp').innerHTML = figure('#d98a3d', '#8a5420');
+      $('#sky').innerHTML = skyline();
+      $('#sprMe').innerHTML = figure(m.me.faction);
+      $('#sprOpp').innerHTML = figure(m.opp.faction);
+      $('#plMe').style.setProperty('--fc', FCOLOR[m.me.faction]);
+      $('#plOpp').style.setProperty('--fc', FCOLOR[m.opp.faction]);
     }
     S = m; render();
   } else if (m.type === 'event' && S) await playEvent(m);
@@ -175,6 +223,7 @@ async function handle(m) {
 
 function fill(k, p) {
   $('#name' + k).textContent = p.name;
+  $('#fac' + k).textContent = p.factionName;
   $('#hp' + k).style.width = Math.max(0, p.hp / S.maxHp * 100) + '%';
   $('#hpt' + k).textContent = `HP ${p.hp}/${S.maxHp}`;
   $('#blk' + k).textContent = p.block > 0 ? `🛡 ${p.block}` : '';
@@ -214,15 +263,15 @@ async function playEvent(e) {
   const c = e.card;
   if (c.type === 'attack') {
     anim(a, 'attack', 650); await sleep(300);
-    if (e.hit > 0) { anim(t, 'hit', 450); float(tf, '-' + e.hit, '#ff7b8f'); }
-    if (e.absorbed > 0) float(tf, `🛡 -${e.absorbed}`, '#8cc2ff');
+    if (e.hit > 0) { anim(t, 'hit', 450); float(tf, '-' + e.hit, '#ff7b6b'); }
+    if (e.absorbed > 0) float(tf, `🛡 -${e.absorbed}`, '#9bd0d8');
     await sleep(450);
   } else if (c.type === 'defense') {
-    anim(a, 'defend', 700); float(af, `+${e.value} เกราะ`, '#8cc2ff'); await sleep(650);
+    anim(a, 'defend', 700); float(af, `+${e.value} เกราะ`, '#9bd0d8'); await sleep(650);
   } else {
     anim(a, 'cast', 700);
     const label = c.kind === 'heal' ? `+${e.value} HP` : c.kind === 'draw' ? `จั่ว ${c.value} ใบ` : `+${c.value} พลังงาน`;
-    float(af, label, '#6fe0b0'); await sleep(650);
+    float(af, label, '#a6d46c'); await sleep(650);
   }
   pl.classList.remove('show');
 }

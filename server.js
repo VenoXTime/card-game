@@ -6,26 +6,59 @@ const { WebSocketServer } = require('ws');
 const PORT = process.env.PORT || 3000;
 const MAX_HP = 30, HAND_SIZE = 5, ENERGY = 3;
 
-// การ์ดทั้งหมดในเกม แก้ค่าตรงนี้เพื่อปรับสมดุล
-const CARDS = {
-  slash:    { name: 'ฟัน',       type: 'attack',  cost: 1, value: 5,  text: 'ทำดาเมจ 5' },
-  heavy:    { name: 'ฟันหนัก',   type: 'attack',  cost: 2, value: 9,  text: 'ทำดาเมจ 9' },
-  fireball: { name: 'ลูกไฟ',     type: 'attack',  cost: 3, value: 14, text: 'ทำดาเมจ 14' },
-  guard:    { name: 'ยกโล่',     type: 'defense', cost: 1, value: 4,  text: 'ได้เกราะ 4' },
-  wall:     { name: 'กำแพงโล่',  type: 'defense', cost: 2, value: 9,  text: 'ได้เกราะ 9' },
-  heal:     { name: 'รักษา',     type: 'support', cost: 2, value: 6,  kind: 'heal',   text: 'ฟื้น HP 6' },
-  insight:  { name: 'ตั้งสมาธิ', type: 'support', cost: 1, value: 2,  kind: 'draw',   text: 'จั่วการ์ด 2 ใบ' },
-  surge:    { name: 'พลังเสริม', type: 'support', cost: 0, value: 2,  kind: 'energy', text: 'ได้พลังงาน +2' },
+// ฝ่ายในจักรวาล HXRO แต่ละฝ่ายมีเด็คของตัวเอง (n = จำนวนใบในเด็ค รวมฝ่ายละ 20 ใบ)
+// ranks = ป้ายระดับการ์ดตามค่าพลังงาน 0-3 ใช้ระบบเรียกขั้นของแต่ละฝ่ายในเอกสาร
+const FACTIONS = {
+  us: {
+    name: 'H.E.R.O. สหรัฐอเมริกา', short: 'H.E.R.O.', ranks: ['E', 'C', 'A', 'S'],
+    cards: {
+      us_strike:    { name: 'หมัดฮีโร่',          type: 'attack',  cost: 1, value: 5,  n: 4 },
+      us_sunburst:  { name: 'คลื่นพลังฮีโร่',    type: 'attack',  cost: 2, value: 9,  n: 2 },
+      us_finisher:  { name: 'ปฏิบัติการไพรม์',    type: 'attack',  cost: 3, value: 13, n: 1 },
+      us_line:      { name: 'แนวป้องกันพลเรือน',  type: 'defense', cost: 1, value: 4,  n: 4 },
+      us_barrier:   { name: 'เกราะไพรม์',         type: 'defense', cost: 2, value: 9,  n: 3 },
+      us_rescue:    { name: 'ปฏิบัติการกู้ภัย',   type: 'support', cost: 2, value: 7,  n: 3, kind: 'heal' },
+      us_team:      { name: 'ประสานงานทีม',       type: 'support', cost: 1, value: 2,  n: 2, kind: 'draw' },
+      us_reinforce: { name: 'กำลังเสริม',         type: 'support', cost: 0, value: 2,  n: 1, kind: 'energy' },
+    },
+  },
+  ussr: {
+    name: 'S.T.A.R. สหภาพโซเวียต', short: 'S.T.A.R.', ranks: ['V', 'III', 'I', '0'],
+    cards: {
+      ussr_strike:   { name: 'การโจมตีเด็ดขาด',   type: 'attack',  cost: 1, value: 6,  n: 5 },
+      ussr_veteran:  { name: 'ผู้รอดสนามสังหาร',  type: 'attack',  cost: 2, value: 10, n: 3 },
+      ussr_finisher: { name: 'คำสั่งเด็ดขาด',      type: 'attack',  cost: 3, value: 15, n: 1 },
+      ussr_order:    { name: 'ตั้งรับตามคำสั่ง',  type: 'defense', cost: 1, value: 3,  n: 3 },
+      ussr_fortress: { name: 'ป้อมแดง',           type: 'defense', cost: 2, value: 8,  n: 3 },
+      ussr_repair:   { name: 'ฟื้นฟูภาคสนาม',    type: 'support', cost: 2, value: 5,  n: 1, kind: 'heal' },
+      ussr_plan:     { name: 'แผนยุทธศาสตร์',     type: 'support', cost: 1, value: 2,  n: 2, kind: 'draw' },
+      ussr_mobilize: { name: 'ระดมสรรพกำลัง',     type: 'support', cost: 0, value: 2,  n: 2, kind: 'energy' },
+    },
+  },
 };
-const DECK = { slash: 5, heavy: 2, fireball: 1, guard: 5, wall: 2, heal: 2, insight: 2, surge: 1 };
+
+const labels = {
+  attack: c => `ทำดาเมจ ${c.value}`,
+  defense: c => `ได้เกราะ ${c.value}`,
+  heal: c => `ฟื้น HP ${c.value}`,
+  draw: c => `จั่วการ์ด ${c.value} ใบ`,
+  energy: c => `ได้พลังงาน +${c.value}`,
+};
+const CARDS = {};
+for (const f of Object.values(FACTIONS)) {
+  for (const [id, c] of Object.entries(f.cards)) {
+    CARDS[id] = { ...c, rank: f.ranks[c.cost], text: labels[c.kind || c.type](c) };
+  }
+}
 
 const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const card = id => ({ id, ...CARDS[id] });
 
-function makePlayer(ws, name) {
+function makePlayer(ws, name, faction) {
+  const f = FACTIONS[faction] ? faction : 'us';
   const deck = [];
-  for (const [id, n] of Object.entries(DECK)) for (let i = 0; i < n; i++) deck.push(id);
-  return { ws, name: String(name || 'ผู้เล่น').slice(0, 16), hp: MAX_HP, block: 0, energy: 0, deck: shuffle(deck), hand: [], discard: [] };
+  for (const [id, c] of Object.entries(FACTIONS[f].cards)) for (let i = 0; i < c.n; i++) deck.push(id);
+  return { ws, name: String(name || 'ผู้เล่น').slice(0, 16), faction: f, hp: MAX_HP, block: 0, energy: 0, deck: shuffle(deck), hand: [], discard: [] };
 }
 
 function draw(p, n) {
@@ -50,7 +83,7 @@ const send = (ws, obj) => { if (ws.readyState === 1) ws.send(JSON.stringify(obj)
 
 function view(room, seat) {
   const me = room.players[seat], op = room.players[1 - seat];
-  const pub = p => ({ name: p.name, hp: p.hp, block: p.block, energy: p.energy, deck: p.deck.length, discard: p.discard.length });
+  const pub = p => ({ name: p.name, faction: p.faction, factionName: FACTIONS[p.faction].name, hp: p.hp, block: p.block, energy: p.energy, deck: p.deck.length, discard: p.discard.length });
   return {
     type: 'state', code: room.code, you: seat, turn: room.turn, over: room.over, winner: room.winner, maxHp: MAX_HP,
     me: { ...pub(me), hand: me.hand.map(card) },
@@ -141,14 +174,14 @@ wss.on('connection', ws => {
     try { m = JSON.parse(raw); } catch { return; }
 
     if (m.type === 'create' && !ws.room) {
-      const room = { code: makeCode(), players: [makePlayer(ws, m.name)], turn: 0, over: false, winner: null };
+      const room = { code: makeCode(), players: [makePlayer(ws, m.name, m.faction)], turn: 0, over: false, winner: null };
       rooms.set(room.code, room);
       ws.room = room; ws.seat = 0;
       send(ws, { type: 'created', code: room.code });
     } else if (m.type === 'join' && !ws.room) {
       const room = rooms.get(String(m.code || '').toUpperCase());
       if (!room || room.players.length !== 1) return send(ws, { type: 'error', msg: 'ไม่พบห้องนี้ หรือห้องเต็มแล้ว' });
-      room.players.push(makePlayer(ws, m.name));
+      room.players.push(makePlayer(ws, m.name, m.faction));
       ws.room = room; ws.seat = 1;
       startTurn(room);
       broadcastState(room);

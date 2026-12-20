@@ -1,7 +1,7 @@
 {
-  "name": "card-game-online",
-  "version": "1.0.0",
-  "description": "เกมการ์ดต่อสู้ออนไลน์ 2 ผู้เล่น",
+  "name": "hxro-card-game",
+  "version": "1.1.0",
+  "description": "HXRO Dawn of Freedom - เกมการ์ดต่อสู้ออนไลน์ 2 ผู้เล่น",
   "main": "server.js",
   "scripts": { "start": "node server.js" },
   "dependencies": { "ws": "^8.18.0" }
