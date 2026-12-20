@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>เกมการ์ดต่อสู้ออนไลน์</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Kanit:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--night:#0f1a24;--panel:#1a2a3a;--line:#2e4356;--text:#e9eef2;--mute:#8fa3b3;--gold:#f0b840;
+--attack:#d6455d;--defense:#3f86d6;--support:#34b37f}
+*{box-sizing:border-box}
+body{margin:0;background:var(--night);color:var(--text);font-family:'Kanit',system-ui,sans-serif;min-height:100vh}
+button{font-family:inherit;cursor:pointer}
+[hidden]{display:none!important}
+
+#lobby{max-width:380px;margin:12vh auto;padding:28px;background:var(--panel);border:1px solid var(--line);border-radius:16px}
+#lobby h1{margin:0 0 6px;font-size:26px}
+#lobby p{margin:0 0 18px;color:var(--mute)}
+#lobby input{width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);background:#0f1a24;color:var(--text);font:inherit;margin-bottom:10px}
+.row{display:flex;gap:8px}
+.btn{border:0;border-radius:10px;padding:12px 16px;font-weight:600;font-size:16px;background:var(--gold);color:#201600}
+.btn.alt{background:#2b4258;color:var(--text)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+#lobbyMsg{min-height:24px;margin-top:14px;color:var(--gold)}
+
+#game{max-width:980px;margin:0 auto;padding:12px}
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;color:var(--mute)}
+#turn{font-weight:700;font-size:18px;color:var(--text)}
+#turn.mine{color:var(--gold)}
+
+.arena{position:relative;height:310px;border-radius:16px;overflow:hidden;border:1px solid var(--line);
+background:linear-gradient(#142536 0 64%,#1f3a50 64%)}
+.plate{position:absolute;top:12px;width:38%}
+.plate.me{left:14px}.plate.opp{right:14px;text-align:right}
+.plate .nm{font-weight:600;margin-bottom:4px}
+.hp{height:12px;background:#0a121a;border-radius:6px;overflow:hidden}
+.hp i{display:block;height:100%;width:100%;background:var(--support);transition:width .5s}
+.hpt{font-size:13px;color:var(--mute);margin-top:3px}
+.blk{display:inline-block;margin-left:6px;color:#8cc2ff;font-weight:600}
+.fighter{position:absolute;bottom:30px;width:150px;height:180px}
+.fighter.me{left:15%;--dir:1}.fighter.opp{right:15%;--dir:-1}
+.sprite{width:100%;height:100%}
+.opp .sprite svg{transform:scaleX(-1)}
+.sprite svg{width:100%;height:100%;overflow:visible}
+.sword,.shield{transform-origin:88px 80px}
+.shield{transform-origin:43px 100px}
+
+.sprite.attack{animation:lunge .65s ease-in-out}
+.sprite.attack .sword{animation:swing .65s ease-in-out}
+.sprite.hit{animation:shake .45s}
+.sprite.defend .shield{animation:shieldUp .7s}
+.sprite.defend{filter:drop-shadow(0 0 14px var(--defense))}
+.sprite.cast{animation:bob .7s;filter:drop-shadow(0 0 14px var(--support))}
+@keyframes lunge{0%{transform:translateX(0)}40%{transform:translateX(calc(var(--dir)*90px))}100%{transform:translateX(0)}}
+@keyframes swing{0%{transform:rotate(0)}35%{transform:rotate(-70deg)}60%{transform:rotate(60deg)}100%{transform:rotate(0)}}
+@keyframes shake{0%,100%{transform:translateX(0);filter:none}20%{transform:translateX(-10px);filter:brightness(2) saturate(2)}50%{transform:translateX(8px)}75%{transform:translateX(-5px)}}
+@keyframes shieldUp{0%{transform:scale(1)}40%{transform:scale(1.6)}100%{transform:scale(1)}}
+@keyframes bob{0%,100%{transform:translateY(0)}40%{transform:translateY(-16px)}}
+
+.float{position:absolute;left:50%;top:-6px;font-weight:700;font-size:26px;pointer-events:none;animation:rise 1s forwards;white-space:nowrap}
+@keyframes rise{from{transform:translate(-50%,0);opacity:1}to{transform:translate(-50%,-50px);opacity:0}}
+#played{position:absolute;left:50%;top:54px;transform:translateX(-50%) scale(.9);opacity:0;transition:opacity .25s,transform .25s;pointer-events:none}
+#played.show{opacity:1;transform:translateX(-50%) scale(1)}
+
+.bar{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:12px 0;flex-wrap:wrap}
+.pips{display:flex;gap:6px;align-items:center}
+.pip{width:16px;height:16px;border-radius:50%;background:var(--gold);box-shadow:0 0 8px #f0b84088}
+.pips small,#counts{color:var(--mute);font-size:14px}
+
+.hand{display:flex;gap:10px;justify-content:center;overflow-x:auto;padding:20px 8px 10px}
+.card{position:relative;flex:0 0 auto;width:118px;height:170px;border-radius:12px;border:2px solid var(--c);
+background:linear-gradient(180deg,var(--c) 0 36%,#223445 36%);color:var(--text);font:inherit;padding:8px;
+display:flex;flex-direction:column;align-items:center;text-align:center;transition:transform .15s}
+.t-attack{--c:var(--attack)}.t-defense{--c:var(--defense)}.t-support{--c:var(--support)}
+.card .cost{position:absolute;top:-10px;left:-10px;width:28px;height:28px;border-radius:50%;background:var(--gold);color:#201600;font-weight:700;display:grid;place-items:center}
+.card .ico{font-size:34px;line-height:50px;height:52px}
+.card b{margin-top:14px;font-size:17px}
+.card .txt{margin-top:6px;font-size:13px;color:#c8d4dd}
+button.card:hover:not(:disabled){transform:translateY(-12px)}
+button.card:disabled{opacity:.45;cursor:not-allowed}
+button.card:focus-visible,.btn:focus-visible{outline:3px solid #fff;outline-offset:2px}
+
+#banner{position:fixed;inset:0;background:#0009;display:grid;place-items:center;z-index:5}
+#banner div{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:32px 40px;text-align:center}
+#banner h2{margin:0 0 8px;font-size:32px}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01s!important;transition-duration:.01s!important}}
+</style>
+</head>
+<body>
+
+<div id="lobby">
+  <h1>เกมการ์ดต่อสู้</h1>
+  <p>ตั้งชื่อ แล้วสร้างห้องหรือเข้าห้องของเพื่อน</p>
+  <input id="name" placeholder="ชื่อของคุณ" maxlength="16">
+  <button class="btn" id="create" style="width:100%;margin-bottom:14px">สร้างห้องใหม่</button>
+  <div class="row">
+    <input id="code" placeholder="รหัสห้อง 4 ตัว" maxlength="4" style="margin:0">
+    <button class="btn alt" id="join">เข้าห้อง</button>
+  </div>
+  <div id="lobbyMsg"></div>
+</div>
+
+<div id="game" hidden>
+  <div class="top"><span>ห้อง <b id="room"></b></span><span id="turn"></span></div>
+  <section class="arena">
+    <div class="plate me"><div class="nm" id="nameMe"></div><div class="hp"><i id="hpMe"></i></div><div class="hpt"><span id="hptMe"></span><span class="blk" id="blkMe"></span></div></div>
+    <div class="plate opp"><div class="nm" id="nameOpp"></div><div class="hp"><i id="hpOpp"></i></div><div class="hpt"><span id="hptOpp"></span><span class="blk" id="blkOpp"></span></div></div>
+    <div class="fighter me" id="fMe"><div class="sprite" id="sprMe"></div></div>
+    <div class="fighter opp" id="fOpp"><div class="sprite" id="sprOpp"></div></div>
+    <div id="played"></div>
+  </section>
+  <div class="bar">
+    <div class="pips"><span id="pips" class="pips"></span><small>พลังงาน</small></div>
+    <span id="counts"></span>
+    <button class="btn" id="end">จบตา</button>
+  </div>
+  <div class="hand" id="hand"></div>
+</div>
+
+<div id="banner" hidden><div><h2 id="bTitle"></h2><p id="bSub"></p><button class="btn" onclick="location.reload()">เล่นอีกครั้ง</button></div></div>
+
+<script>
+const $ = s => document.querySelector(s);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const TYPE = { attack: { ico: '⚔️', cls: 't-attack' }, defense: { ico: '🛡️', cls: 't-defense' }, support: { ico: '✨', cls: 't-support' } };
+let ws, S = null, queue = Promise.resolve();
+
+function figure(armor, dark) {
+  return `<svg viewBox="0 0 140 170">
+  <ellipse cx="70" cy="162" rx="36" ry="6" fill="#0006"/>
+  <rect x="52" y="118" width="14" height="42" rx="4" fill="${dark}"/><rect x="74" y="118" width="14" height="42" rx="4" fill="${dark}"/>
+  <rect x="48" y="68" width="44" height="56" rx="10" fill="${armor}"/><rect x="48" y="104" width="44" height="8" fill="${dark}"/>
+  <circle cx="70" cy="50" r="20" fill="#efc7a0"/>
+  <path d="M50 50a20 20 0 0 1 40 0z" fill="${dark}"/><circle cx="79" cy="54" r="2.6" fill="#1a1a1a"/>
+  <g class="shield"><path d="M28 80h30v24q0 16-15 22-15-6-15-22z" fill="${dark}" stroke="#fff6" stroke-width="2"/><path d="M43 86v34" stroke="#fff5" stroke-width="2"/></g>
+  <g class="sword"><rect x="88" y="74" width="26" height="10" rx="5" fill="${armor}"/><rect x="110" y="28" width="8" height="66" rx="2" fill="#dfe8ee"/><rect x="104" y="90" width="20" height="6" rx="2" fill="#f0b840"/></g>
+  </svg>`;
+}
+
+function cardHTML(c, tag) {
+  const t = TYPE[c.type];
+  return `<${tag} class="card ${t.cls}"><span class="cost">${c.cost}</span><span class="ico">${t.ico}</span><b>${c.name}</b><span class="txt">${c.text}</span></${tag}>`;
+}
+
+function connect(then) {
+  ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host);
+  ws.onopen = then;
+  ws.onmessage = e => { const m = JSON.parse(e.data); queue = queue.then(() => handle(m)); };
+  ws.onclose = () => { if (!S || !S.over) banner('การเชื่อมต่อหลุด', 'รีเฟรชหน้าเพื่อเริ่มใหม่'); };
+}
+const sendMsg = m => ws.send(JSON.stringify(m));
+function start(m) { ws && ws.readyState === 1 ? sendMsg(m) : connect(() => sendMsg(m)); }
+const nm = () => $('#name').value.trim() || 'ผู้เล่น';
+$('#create').onclick = () => start({ type: 'create', name: nm() });
+$('#join').onclick = () => start({ type: 'join', name: nm(), code: $('#code').value.trim().toUpperCase() });
+$('#end').onclick = () => sendMsg({ type: 'end' });
+
+function banner(t, s) { $('#bTitle').textContent = t; $('#bSub').textContent = s; $('#banner').hidden = false; }
+
+async function handle(m) {
+  if (m.type === 'created') $('#lobbyMsg').textContent = `สร้างห้องแล้ว ส่งรหัส ${m.code} ให้เพื่อนเพื่อเข้าร่วม`;
+  else if (m.type === 'error') $('#lobbyMsg').textContent = m.msg;
+  else if (m.type === 'left') banner('คู่ต่อสู้ออกจากเกม', 'ห้องนี้ปิดแล้ว');
+  else if (m.type === 'state') {
+    if (!S) {
+      $('#lobby').hidden = true; $('#game').hidden = false;
+      $('#sprMe').innerHTML = figure('#2fb5a8', '#1d6f69');
+      $('#sprOpp').innerHTML = figure('#d98a3d', '#8a5420');
+    }
+    S = m; render();
+  } else if (m.type === 'event' && S) await playEvent(m);
+}
+
+function fill(k, p) {
+  $('#name' + k).textContent = p.name;
+  $('#hp' + k).style.width = Math.max(0, p.hp / S.maxHp * 100) + '%';
+  $('#hpt' + k).textContent = `HP ${p.hp}/${S.maxHp}`;
+  $('#blk' + k).textContent = p.block > 0 ? `🛡 ${p.block}` : '';
+}
+
+function render() {
+  const mine = S.turn === S.you && !S.over;
+  fill('Me', S.me); fill('Opp', S.opp);
+  $('#room').textContent = S.code;
+  $('#turn').textContent = S.over ? 'จบเกม' : mine ? 'ตาของคุณ' : `ตาของ ${S.opp.name}`;
+  $('#turn').className = mine ? 'mine' : '';
+  $('#pips').innerHTML = '<span class="pip"></span>'.repeat(S.me.energy) + (S.me.energy ? '' : '<small>หมด&nbsp;</small>');
+  $('#counts').textContent = `กองจั่ว ${S.me.deck}  กองทิ้ง ${S.me.discard}  การ์ดในมือคู่ต่อสู้ ${S.opp.hand}`;
+  $('#end').disabled = !mine;
+  const hand = $('#hand');
+  hand.innerHTML = S.me.hand.map(c => cardHTML(c, 'button')).join('');
+  [...hand.children].forEach((el, i) => {
+    el.disabled = !mine || S.me.hand[i].cost > S.me.energy;
+    el.onclick = () => sendMsg({ type: 'play', index: i });
+  });
+  if (S.over) banner(S.winner === S.you ? 'คุณชนะ!' : 'คุณแพ้', S.winner === S.you ? 'HP ของคู่ต่อสู้หมดแล้ว' : 'HP ของคุณหมด');
+}
+
+function anim(el, cls, ms) { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); setTimeout(() => el.classList.remove(cls), ms); }
+function float(fighter, text, color) {
+  const d = document.createElement('div');
+  d.className = 'float'; d.textContent = text; d.style.color = color;
+  fighter.appendChild(d); setTimeout(() => d.remove(), 1000);
+}
+
+async function playEvent(e) {
+  const mine = e.by === S.you;
+  const a = mine ? $('#sprMe') : $('#sprOpp'), t = mine ? $('#sprOpp') : $('#sprMe');
+  const af = a.parentElement, tf = t.parentElement;
+  const pl = $('#played'); pl.innerHTML = cardHTML(e.card, 'div'); pl.classList.add('show');
+  await sleep(450);
+  const c = e.card;
+  if (c.type === 'attack') {
+    anim(a, 'attack', 650); await sleep(300);
+    if (e.hit > 0) { anim(t, 'hit', 450); float(tf, '-' + e.hit, '#ff7b8f'); }
+    if (e.absorbed > 0) float(tf, `🛡 -${e.absorbed}`, '#8cc2ff');
+    await sleep(450);
+  } else if (c.type === 'defense') {
+    anim(a, 'defend', 700); float(af, `+${e.value} เกราะ`, '#8cc2ff'); await sleep(650);
+  } else {
+    anim(a, 'cast', 700);
+    const label = c.kind === 'heal' ? `+${e.value} HP` : c.kind === 'draw' ? `จั่ว ${c.value} ใบ` : `+${c.value} พลังงาน`;
+    float(af, label, '#6fe0b0'); await sleep(650);
+  }
+  pl.classList.remove('show');
+}
+</script>
+</body>
+</html>
