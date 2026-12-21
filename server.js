@@ -1,6 +1,8 @@
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
+const { Pool } = require('pg');
 const { WebSocketServer } = require('ws');
 
 const PORT = process.env.PORT || 3000;
@@ -62,11 +64,129 @@ const card = id => ({ id, ...CARDS[id] });
 let uidSeq = 1;
 const spawn = id => ({ uid: uidSeq++, id, name: CARDS[id].name, icon: CARDS[id].icon, atk: CARDS[id].atk, hp: CARDS[id].hp });
 
+
+// ---------- บัญชีผู้เล่นและระบบเงิน ----------
+// ถ้าตั้ง DATABASE_URL จะเก็บข้อมูลใน Postgres (เช่น Supabase) ตาราง accounts
+// ถ้าไม่ตั้ง จะเก็บเป็นไฟล์ JSON ที่ DATA_DIR (ใช้ทดลองในเครื่อง)
+const START_MONEY = 20, PACK_PRICE = 20, WIN_MIN = 15, WIN_MAX = 40, PACK_SIZE = 5, DECK_SIZE = 20;
+
+function fileStore() {
+  const dir = process.env.DATA_DIR || path.join(__dirname, 'data');
+  const file = path.join(dir, 'accounts.json');
+  let all = {};
+  const flush = () => {
+    try { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(file + '.tmp', JSON.stringify(all)); fs.renameSync(file + '.tmp', file); }
+    catch (e) { console.error('บันทึกไฟล์ไม่สำเร็จ', e.message); }
+  };
+  let t = null;
+  return {
+    label: `ไฟล์ ${file}`,
+    async init() { try { all = JSON.parse(fs.readFileSync(file, 'utf8')); } catch {} },
+    async get(key) { return all[key] ? JSON.parse(JSON.stringify(all[key])) : null; },
+    async insert(key, a) { if (all[key]) return false; all[key] = JSON.parse(JSON.stringify(a)); flush(); return true; },
+    async save(key, a) { all[key] = a; clearTimeout(t); t = setTimeout(flush, 100); },
+    async close() { clearTimeout(t); flush(); },
+  };
+}
+
+function pgStore(url) {
+  const local = /localhost|127\.0\.0\.1/.test(url);
+  const pool = new Pool({ connectionString: url, max: 5, connectionTimeoutMillis: 30000, ssl: local ? false : { rejectUnauthorized: false } });
+  pool.on('error', e => console.error('ฐานข้อมูลขัดข้อง', e.message));
+  return {
+    label: 'ฐานข้อมูล Postgres',
+    async init() {
+      await pool.query('CREATE TABLE IF NOT EXISTS accounts (key text PRIMARY KEY, data jsonb NOT NULL, updated_at timestamptz NOT NULL DEFAULT now())');
+      // เปิด RLS ไม่มี policy: กัน Data API ของ Supabase เข้าถึงตารางนี้ (การเชื่อมต่อตรงของเซิร์ฟเวอร์ไม่ติดข้อจำกัด)
+      try { await pool.query('ALTER TABLE accounts ENABLE ROW LEVEL SECURITY'); } catch (e) { console.warn('เปิด RLS ไม่สำเร็จ:', e.message); }
+    },
+    async get(key) { const r = await pool.query('SELECT data FROM accounts WHERE key = $1', [key]); return r.rows[0] ? r.rows[0].data : null; },
+    async insert(key, a) { const r = await pool.query('INSERT INTO accounts (key, data) VALUES ($1, $2) ON CONFLICT (key) DO NOTHING', [key, a]); return r.rowCount === 1; },
+    async save(key, a) { await pool.query('UPDATE accounts SET data = $2, updated_at = now() WHERE key = $1', [key, a]); },
+    async close() { await pool.end(); },
+  };
+}
+const store = process.env.DATABASE_URL ? pgStore(process.env.DATABASE_URL) : fileStore();
+
+// แคชบัญชีในหน่วยความจำ: เซิร์ฟเวอร์ตัวเดียวถือเป็นต้นทางข้อมูลระหว่างที่ผู้เล่นออนไลน์อยู่
+const cache = new Map(), liveCount = new Map(), writeQ = new Map();
+const keyOf = a => a.username.toLowerCase();
+async function loadAccount(key) {
+  if (cache.has(key) && (liveCount.get(key) || 0) > 0) return cache.get(key);
+  const a = await store.get(key);
+  if (a) cache.set(key, a); else cache.delete(key);
+  return a;
+}
+function persist(a) {
+  if (!a) return;
+  const key = keyOf(a), snap = JSON.parse(JSON.stringify(a));
+  const next = (writeQ.get(key) || Promise.resolve()).then(() => store.save(key, snap)).catch(e => console.error('บันทึกบัญชีไม่สำเร็จ', key, e.message));
+  writeQ.set(key, next);
+}
+function bind(ws, a) { unbind(ws); ws.account = a; const k = keyOf(a); liveCount.set(k, (liveCount.get(k) || 0) + 1); }
+function unbind(ws) {
+  if (!ws.account) return;
+  const k = keyOf(ws.account); liveCount.set(k, Math.max(0, (liveCount.get(k) || 1) - 1));
+  ws.account = null;
+}
+async function shutdown() {
+  try { await Promise.all([...writeQ.values()]); await store.close(); } catch {}
+  process.exit(0);
+}
+for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, shutdown);
+
+const starterDeck = f => { const d = []; for (const [id, c] of Object.entries(FACTIONS[f].cards)) for (let i = 0; i < c.n; i++) d.push(id); return d; };
+const starterCollection = () => { const col = {}; for (const f of Object.values(FACTIONS)) for (const [id, c] of Object.entries(f.cards)) col[id] = c.n; return col; };
+const hashPw = (pw, salt) => crypto.scryptSync(pw, salt, 64).toString('hex');
+const sha = t => crypto.createHash('sha256').update(t).digest('hex');
+const profileOf = a => ({ username: a.username, money: a.money, collection: a.collection, decks: a.decks || {} });
+const deckFor = (a, f) => (a && a.decks && a.decks[f]) || starterDeck(f);
+function newSession(a) {
+  const token = crypto.randomBytes(24).toString('hex');
+  a.sessions = (a.sessions || []).slice(-4).concat(sha(token));
+  return token;
+}
+
+// แพ็กสุ่ม 5 ใบ: ธรรมดา(มานา 0-2) 60% / หายาก(3-4) 30% / หายากมาก(5-6) 10% และการันตีอย่างน้อย 1 ใบหายากขึ้นไป
+function drawPack(f) {
+  const cards = Object.entries(FACTIONS[f].cards).map(([id, c]) => ({ id, cost: c.cost }));
+  const bucket = (lo, hi) => cards.filter(c => c.cost >= lo && c.cost <= hi);
+  const common = bucket(0, 2), rare = bucket(3, 4), epic = bucket(5, 6);
+  const pick = arr => arr[Math.floor(Math.random() * arr.length)].id;
+  const roll = () => { const r = Math.random() * 100; return r < 60 ? pick(common) : r < 90 ? pick(rare) : pick(epic); };
+  const out = Array.from({ length: PACK_SIZE }, roll);
+  if (!out.some(id => CARDS[id].cost >= 3)) out[PACK_SIZE - 1] = Math.random() < 0.75 ? pick(rare) : pick(epic);
+  return out;
+}
+
+function validDeck(a, f, deck) {
+  if (!FACTIONS[f] || !Array.isArray(deck) || deck.length !== DECK_SIZE) return false;
+  const cnt = {};
+  for (const id of deck) {
+    if (typeof id !== 'string' || !FACTIONS[f].cards[id]) return false;
+    cnt[id] = (cnt[id] || 0) + 1;
+    if (cnt[id] > (a.collection[id] || 0)) return false;
+  }
+  return true;
+}
+
+// รางวัลผู้ชนะ: สุ่ม 15-40 ดอลลาร์ (ต้องเป็นบัญชีที่ล็อกอิน)
+function award(room) {
+  if (room.rewarded || room.winner == null) return;
+  room.rewarded = true;
+  const w = room.players[room.winner];
+  if (!w.account) return;
+  const amount = WIN_MIN + Math.floor(Math.random() * (WIN_MAX - WIN_MIN + 1));
+  w.account.money += amount;
+  persist(w.account);
+  send(w.ws, { type: 'reward', amount });
+  send(w.ws, { type: 'profile', profile: profileOf(w.account) });
+}
+
 function makePlayer(ws, name, faction) {
   const f = FACTIONS[faction] ? faction : 'us';
-  const deck = [];
-  for (const [id, c] of Object.entries(FACTIONS[f].cards)) for (let i = 0; i < c.n; i++) deck.push(id);
-  return { ws, name: String(name || 'ผู้เล่น').slice(0, 16), faction: f, nexus: NEXUS_HP, mana: 0, maxMana: 0, deck: shuffle(deck), hand: [], discard: [], board: [] };
+  const a = ws.account;
+  return { ws, account: a, name: a.username, faction: f, ready: false, nexus: NEXUS_HP, mana: 0, maxMana: 0, deck: shuffle(deckFor(a, f).slice()), hand: [], discard: [], board: [] };
 }
 
 function draw(p, n) {
@@ -110,7 +230,7 @@ function sweep(p) {
   p.board = p.board.filter(u => { if (u.hp <= 0) { p.discard.push(u.id); return false; } return true; });
 }
 function checkWin(room) {
-  room.players.forEach((p, i) => { if (p.nexus <= 0 && !room.over) { room.over = true; room.winner = 1 - i; } });
+  room.players.forEach((p, i) => { if (p.nexus <= 0 && !room.over) { room.over = true; room.winner = 1 - i; award(room); } });
 }
 
 function findTarget(room, seat, c, t) {
@@ -220,9 +340,26 @@ function makeCode() {
   do { code = Array.from({ length: 4 }, () => letters[Math.floor(Math.random() * letters.length)]).join(''); } while (rooms.has(code));
   return code;
 }
+function roomView(room) {
+  return { type: 'room', code: room.code, players: room.players.map(p => ({ name: p.name, faction: p.faction, factionName: FACTIONS[p.faction].name, ready: p.ready })) };
+}
+const broadcastRoom = room => room.players.forEach((p, i) => send(p.ws, { ...roomView(room), you: i }));
+
 function leave(ws) {
   const room = ws.room;
   if (!room) return;
+  ws.room = null;
+  if (!room.started) {
+    if (room.players[0].ws === ws) {            // เจ้าของห้องออก: ปิดห้อง
+      rooms.delete(room.code);
+      room.players.slice(1).forEach(p => { p.ws.room = null; send(p.ws, { type: 'closed' }); });
+    } else {                                     // ผู้เข้าร่วมออก: ห้องยังอยู่
+      room.players = room.players.filter(p => p.ws !== ws);
+      room.players.forEach(p => { p.ready = false; });
+      broadcastRoom(room);
+    }
+    return;
+  }
   rooms.delete(room.code);
   const other = room.players.find(p => p.ws !== ws);
   if (other) { send(other.ws, { type: 'left' }); other.ws.room = null; }
@@ -232,6 +369,12 @@ const PUBLIC = path.join(__dirname, 'public');
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css' };
 const server = http.createServer((req, res) => {
   let p = req.url.split('?')[0];
+  if (p === '/api/cards') {
+    const out = {};
+    for (const [k, f] of Object.entries(FACTIONS)) out[k] = { name: f.name, cards: Object.keys(f.cards).map(card) };
+    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+    return res.end(JSON.stringify(out));
+  }
   if (p === '/') p = '/index.html';
   const file = path.join(PUBLIC, path.normalize(p));
   if (!file.startsWith(PUBLIC)) { res.writeHead(403); return res.end(); }
@@ -243,31 +386,110 @@ const server = http.createServer((req, res) => {
 });
 
 const wss = new WebSocketServer({ server, maxPayload: 4096 });
+const sendAuth = (ws, token) => send(ws, { type: 'auth', token, profile: profileOf(ws.account) });
+const authErr = (ws, msg, extra) => send(ws, { type: 'authError', msg, ...extra });
+
+async function handleAuth(ws, m) {
+  const now = Date.now();
+  if (ws.blockedUntil && now < ws.blockedUntil) return authErr(ws, 'ลองผิดหลายครั้ง กรุณารอสักครู่');
+  const fail = msg => { ws.fails = (ws.fails || 0) + 1; if (ws.fails >= 8) { ws.blockedUntil = now + 60000; ws.fails = 0; } authErr(ws, msg); };
+  const user = String(m.username || '').trim(), key = user.toLowerCase();
+
+  if (m.type === 'register') {
+    if (!/^[A-Za-z0-9_]{3,16}$/.test(user)) return authErr(ws, 'ชื่อผู้ใช้ต้องเป็นอักษรอังกฤษ ตัวเลข หรือ _ ยาว 3-16 ตัว');
+    const pw = String(m.password || '');
+    if (pw.length < 6 || pw.length > 64) return authErr(ws, 'รหัสผ่านต้องยาว 6-64 ตัวอักษร');
+    const salt = crypto.randomBytes(16).toString('hex');
+    const a = { username: user, salt, hash: hashPw(pw, salt), money: START_MONEY, collection: starterCollection(), decks: {}, sessions: [], created: now };
+    const token = newSession(a);
+    if (!(await store.insert(key, a))) return authErr(ws, 'ชื่อนี้ถูกใช้แล้ว');
+    cache.set(key, a); bind(ws, a);
+    return sendAuth(ws, token);
+  }
+  const a = await loadAccount(key);
+  if (m.type === 'login') {
+    if (!a) return fail('ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง');
+    const h = Buffer.from(hashPw(String(m.password || ''), a.salt), 'hex'), t = Buffer.from(a.hash, 'hex');
+    if (h.length !== t.length || !crypto.timingSafeEqual(h, t)) return fail('ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง');
+    bind(ws, a);
+    const token = newSession(a); persist(a);
+    return sendAuth(ws, token);
+  }
+  if (m.type === 'resume') {
+    if (!a || !(a.sessions || []).includes(sha(String(m.token || '')))) return authErr(ws, 'เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่', { resume: true });
+    bind(ws, a);
+    return sendAuth(ws, m.token);
+  }
+}
+
 wss.on('connection', ws => {
-  ws.room = null;
+  ws.room = null; ws.account = null;
   ws.on('message', raw => {
     let m;
     try { m = JSON.parse(raw); } catch { return; }
-    const room = ws.room, ready = room && room.players.length === 2;
+    const room = ws.room, live = room && room.started;
+
+    if (m.type === 'register' || m.type === 'login' || m.type === 'resume') {
+      handleAuth(ws, m).catch(e => { console.error('auth error', e.message); authErr(ws, 'ระบบฐานข้อมูลขัดข้อง ลองใหม่อีกครั้ง'); });
+      return;
+    }
+    if (m.type === 'logout') {
+      if (ws.account && m.token) ws.account.sessions = (ws.account.sessions || []).filter(x => x !== sha(String(m.token)));
+      persist(ws.account); leave(ws); unbind(ws); return;
+    }
+    if (!ws.account) return send(ws, { type: 'error', msg: 'ต้องเข้าสู่ระบบก่อน' });
+    const acc = ws.account;
+
+    if (m.type === 'buy') {
+      if (!FACTIONS[m.faction]) return;
+      if (acc.money < PACK_PRICE) return send(ws, { type: 'error', msg: 'เงินไม่พอ' });
+      acc.money -= PACK_PRICE;
+      const cards = drawPack(m.faction);
+      cards.forEach(id => { acc.collection[id] = (acc.collection[id] || 0) + 1; });
+      persist(acc);
+      send(ws, { type: 'pack', faction: m.faction, cards });
+      return send(ws, { type: 'profile', profile: profileOf(acc) });
+    }
+    if (m.type === 'saveDeck') {
+      if (!validDeck(acc, m.faction, m.deck)) return send(ws, { type: 'error', msg: 'เด็คไม่ถูกต้อง ต้องมี 20 ใบพอดีและไม่เกินจำนวนที่มี' });
+      acc.decks = acc.decks || {}; acc.decks[m.faction] = m.deck.slice();
+      persist(acc);
+      send(ws, { type: 'deckSaved' });
+      return send(ws, { type: 'profile', profile: profileOf(acc) });
+    }
+    if (m.type === 'resetDeck') {
+      if (FACTIONS[m.faction] && acc.decks) delete acc.decks[m.faction];
+      persist(acc);
+      send(ws, { type: 'deckReset' });
+      return send(ws, { type: 'profile', profile: profileOf(acc) });
+    }
 
     if (m.type === 'create' && !room) {
-      const r = { code: makeCode(), players: [makePlayer(ws, m.name, m.faction)], round: 1, token: 0, active: 0, passes: 0, phase: 'main', attack: null, over: false, winner: null };
+      const r = { code: makeCode(), players: [makePlayer(ws, null, m.faction)], started: false, round: 1, token: 0, active: 0, passes: 0, phase: 'main', attack: null, over: false, winner: null };
       rooms.set(r.code, r);
       ws.room = r; ws.seat = 0;
-      send(ws, { type: 'created', code: r.code });
+      broadcastRoom(r);
     } else if (m.type === 'join' && !room) {
       const r = rooms.get(String(m.code || '').toUpperCase());
-      if (!r || r.players.length !== 1) return send(ws, { type: 'error', msg: 'ไม่พบห้องนี้ หรือห้องเต็มแล้ว' });
-      r.players.push(makePlayer(ws, m.name, m.faction));
+      if (!r || r.started || r.players.length !== 1) return send(ws, { type: 'error', msg: 'ไม่พบห้องนี้ หรือห้องเต็มแล้ว' });
+      if (r.players[0].account === acc) return send(ws, { type: 'error', msg: 'เข้าห้องของตัวเองไม่ได้' });
+      r.players.forEach(p => { p.ready = false; });
+      r.players.push(makePlayer(ws, null, m.faction));
       ws.room = r; ws.seat = 1;
-      startRound(r, true);
-      broadcastState(r);
-    } else if (ready && m.type === 'play') play(room, ws.seat, Number(m.index), m.target);
-    else if (ready && m.type === 'pass') pass(room, ws.seat);
-    else if (ready && m.type === 'attack') attack(room, ws.seat, m.uids);
-    else if (ready && m.type === 'block') block(room, ws.seat, m.pairs);
+      broadcastRoom(r);
+    } else if (m.type === 'ready' && room && !room.started && room.players.length === 2) {
+      room.players[ws.seat].ready = !!m.ready;
+      broadcastRoom(room);
+      if (room.players.every(p => p.ready)) { room.started = true; startRound(room, true); broadcastState(room); }
+    } else if (m.type === 'leave' && room && !room.started) leave(ws);
+    else if (live && m.type === 'play') play(room, ws.seat, Number(m.index), m.target);
+    else if (live && m.type === 'pass') pass(room, ws.seat);
+    else if (live && m.type === 'attack') attack(room, ws.seat, m.uids);
+    else if (live && m.type === 'block') block(room, ws.seat, m.pairs);
   });
-  ws.on('close', () => leave(ws));
+  ws.on('close', () => { leave(ws); unbind(ws); });
 });
 
-server.listen(PORT, () => console.log(`เกมรันอยู่ที่ http://localhost:${PORT}`));
+store.init().then(() => {
+  server.listen(PORT, () => console.log(`เกมรันอยู่ที่ http://localhost:${PORT} (เก็บข้อมูลบัญชีใน ${store.label})`));
+}).catch(e => { console.error('เชื่อมต่อที่เก็บข้อมูลไม่สำเร็จ:', e.message); process.exit(1); });

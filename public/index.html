@@ -105,27 +105,138 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 #banner h2{margin:0 0 8px;font-size:32px}
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01s!important;transition-duration:.01s!important}}
 @media (max-width:560px){.unit{width:78px;height:112px}.unit b{font-size:11px}}
+
+#lobby{margin:3vh auto}
+.hdr{max-width:1000px;margin:0 auto;padding:14px 10px 0}
+.logo{font-size:24px;font-weight:700;margin-bottom:10px}
+.tabs{display:flex;gap:6px;border-bottom:2px solid var(--line);overflow-x:auto}
+.tab{background:none;border:0;color:var(--mute);font:inherit;font-size:16px;padding:10px 16px;border-bottom:3px solid transparent;margin-bottom:-2px;white-space:nowrap}
+.tab.on{color:var(--gold);border-color:var(--gold);font-weight:600}
+#app main{max-width:1000px;margin:0 auto;padding:16px 10px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px;max-width:720px;margin:0 auto 16px}
+.panel h2{margin:0 0 10px}
+.panel p,.panel li{color:#c8d4dd;line-height:1.6}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.chip{border:1px solid var(--line);background:#0f171e;color:var(--text);border-radius:999px;padding:6px 14px;font:inherit;font-size:14px}
+.chip.on{border-color:var(--gold);color:var(--gold)}
+.grid{display:flex;flex-wrap:wrap;gap:24px 16px;justify-content:center;padding:14px 4px}
+.cw{text-align:center}.cap{margin-top:16px;color:var(--mute);font-size:13px}
+.modal{position:fixed;inset:0;background:#000b;display:grid;place-items:center;z-index:8;padding:12px}
+.win{width:100%;max-width:480px;background:var(--panel);border:1px solid var(--line);border-top:4px solid var(--gold);border-radius:16px;padding:24px}
+.win h2{margin:0}
+.codebox{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#0f171e;border:1px dashed var(--gold);border-radius:12px;padding:10px 14px;margin:12px 0 6px}
+.codeTxt{font-size:38px;font-weight:700;letter-spacing:8px;color:var(--gold);cursor:pointer}
+.hint{color:var(--mute);font-size:14px;margin:4px 0 0;min-height:21px}
+.slots{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}
+.slot{padding:12px;border-radius:12px;background:#0f171e;border:2px solid var(--line)}
+.slot.ready{border-color:var(--support)}.slot.empty{opacity:.6;border-style:dashed}
+.sstat{margin-top:6px;font-size:14px}
+#toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%) translateY(20px);background:#0f171e;border:1px solid var(--gold);padding:10px 20px;border-radius:999px;opacity:0;pointer-events:none;transition:.25s;z-index:20}
+#toast.show{opacity:1;transform:translateX(-50%)}
+
+#auth{max-width:420px;margin:8vh auto;padding:28px;background:var(--panel);border:1px solid var(--line);border-radius:16px;border-top:4px solid var(--gold)}
+#auth h1{margin:0;font-size:28px}
+#auth .sub{margin:2px 0 16px;color:var(--gold);font-size:14px}
+#auth label{display:block;margin:0 0 6px;color:var(--mute);font-size:14px}
+#auth input{width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);background:#0f171e;color:var(--text);font:inherit;margin-bottom:14px}
+#auErr{min-height:24px;margin-top:12px;color:#ff8a7a}
+.toprow{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.toprow .logo{margin-bottom:10px}
+.acct{display:flex;align-items:center;gap:10px;font-size:15px;margin-bottom:10px}
+.money{color:#8be08b;font-weight:700}
+.packs{display:flex;gap:18px;flex-wrap:wrap;justify-content:center;margin:6px 0 14px}
+.pack{width:250px;padding:20px;border-radius:16px;background:var(--panel);border:2px solid var(--fc);text-align:center}
+.pack h3{margin:0 0 6px}.pack p{color:#c8d4dd;font-size:14px;margin:0}
+.price{font-size:30px;color:#8be08b;font-weight:700;margin:12px 0}
+.odds{text-align:center;color:var(--mute);font-size:13px;max-width:640px;margin:0 auto}
+.dbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:6px 0 14px}
+.cnt{font-weight:700;font-size:18px;margin-right:6px}
+.qty{display:flex;gap:10px;align-items:center;justify-content:center;margin-top:16px}
+.qty button{width:30px;height:30px;border-radius:8px;border:1px solid var(--line);background:#0f171e;color:var(--text);font-size:18px}
+.qty b{min-width:20px}
+.cw .cap{margin-top:6px}
+.win.wide{max-width:760px}
+.reveal{display:flex;gap:18px;flex-wrap:wrap;justify-content:center;margin:20px 0}
+.reveal .cw{animation:flip .6s both}
+@keyframes flip{from{transform:rotateY(90deg) scale(.6);opacity:0}to{transform:none;opacity:1}}
 </style>
 </head>
 <body>
 
-<div id="lobby">
+<div id="auth">
   <h1>HXRO Arena Of Freedom</h1>
-  <div class="sub">เกมการ์ดกระดานต่อสู้ออนไลน์ 2 ผู้เล่น</div>
-  <label for="name">ชื่อของคุณ</label>
-  <input id="name" placeholder="ชื่อของคุณ" maxlength="16">
-  <label>เลือกฝ่าย</label>
-  <div class="factions">
-    <button class="fbtn on" data-f="us"><b>H.E.R.O.</b><small>สหรัฐอเมริกา ตัวละครทนทาน มีฟื้นฟู</small></button>
-    <button class="fbtn" data-f="ussr"><b>S.T.A.R.</b><small>สหภาพโซเวียต ตัวละครโจมตีแรง เปราะบาง</small></button>
-  </div>
-  <button class="btn" id="create" style="width:100%;margin-bottom:14px">สร้างห้องใหม่</button>
-  <div class="row">
-    <input id="code" placeholder="รหัสห้อง 4 ตัว" maxlength="4" style="margin:0">
-    <button class="btn alt" id="join">เข้าห้อง</button>
-  </div>
-  <div id="lobbyMsg"></div>
+  <div class="sub">เข้าสู่ระบบเพื่อเล่น สมัครบัญชีใหม่รับ $20</div>
+  <div class="chips" id="authTabs"><button class="chip on" data-m="login">เข้าสู่ระบบ</button><button class="chip" data-m="register">สมัครบัญชี</button></div>
+  <label for="auUser">ชื่อผู้ใช้</label><input id="auUser" maxlength="16" autocomplete="username" placeholder="อักษรอังกฤษ ตัวเลข หรือ _ 3-16 ตัว">
+  <label for="auPw">รหัสผ่าน</label><input id="auPw" type="password" maxlength="64" autocomplete="current-password">
+  <div id="auPw2Wrap" hidden><label for="auPw2">ยืนยันรหัสผ่าน</label><input id="auPw2" type="password" maxlength="64" autocomplete="new-password"></div>
+  <button class="btn" id="auSubmit" style="width:100%">เข้าสู่ระบบ</button>
+  <div id="auErr"></div>
 </div>
+
+<div id="app" hidden>
+  <header class="hdr">
+    <div class="toprow"><div class="logo">HXRO Arena Of Freedom</div><div class="acct"><b id="hUser"></b><span class="money" id="hMoney"></span><button class="chip" id="hLogout">ออกจากระบบ</button></div></div>
+    <nav class="tabs">
+      <button class="tab on" data-t="lobby">ล็อบบี้</button>
+      <button class="tab" data-t="inv">คลังการ์ด</button>
+      <button class="tab" data-t="shop">ร้านค้า</button>
+      <button class="tab" data-t="help">วิธีเล่น</button>
+    </nav>
+  </header>
+  <main>
+    <section class="pane" id="p-lobby">
+      <div id="lobby">
+        <h1>สร้างหรือเข้าห้อง</h1>
+        <div class="sub">เกมการ์ดกระดานต่อสู้ออนไลน์ 2 ผู้เล่น</div>
+        <div class="sub" id="lobbyUser"></div>
+        <label>เลือกฝ่าย</label>
+        <div class="factions">
+          <button class="fbtn on" data-f="us"><b>H.E.R.O.</b><small>สหรัฐอเมริกา ตัวละครทนทาน มีฟื้นฟู</small></button>
+          <button class="fbtn" data-f="ussr"><b>S.T.A.R.</b><small>สหภาพโซเวียต ตัวละครโจมตีแรง เปราะบาง</small></button>
+        </div>
+        <button class="btn" id="create" style="width:100%;margin-bottom:14px">สร้างห้องใหม่</button>
+        <div class="row">
+          <input id="code" placeholder="รหัสห้อง 4 ตัว" maxlength="4" style="margin:0">
+          <button class="btn alt" id="join">เข้าห้อง</button>
+        </div>
+        <div id="lobbyMsg"></div>
+      </div>
+    </section>
+    <section class="pane" id="p-inv" hidden>
+      <div class="chips" id="fF"></div><div class="chips" id="fT"></div>
+      <div class="dbar" id="dbar"></div>
+      <div class="grid" id="invGrid"></div>
+    </section>
+    <section class="pane" id="p-shop" hidden>
+      <div class="panel" style="text-align:center"><h2>ร้านค้า</h2><p>ยอดเงินของคุณ <b class="money" id="shMoney"></b></p></div>
+      <div class="packs">
+        <div class="pack" style="--fc:var(--us)"><h3>แพ็ก H.E.R.O.</h3><p>การ์ด 5 ใบ สุ่มจากการ์ดฝ่าย H.E.R.O.</p><div class="price">$20</div><button class="btn buy" data-f="us">ซื้อแพ็ก</button></div>
+        <div class="pack" style="--fc:var(--ussr)"><h3>แพ็ก S.T.A.R.</h3><p>การ์ด 5 ใบ สุ่มจากการ์ดฝ่าย S.T.A.R.</p><div class="price">$20</div><button class="btn buy" data-f="ussr">ซื้อแพ็ก</button></div>
+      </div>
+      <p class="odds">โอกาสต่อใบ: ธรรมดา (มานา 0-2) 60% · หายาก (3-4) 30% · หายากมาก (5-6) 10% การันตีอย่างน้อย 1 ใบหายากขึ้นไป<br>ชนะต่อไฟต์ได้รับ $15-40 แบบสุ่ม</p>
+    </section>
+    <section class="pane" id="p-help" hidden>
+      <div class="panel"><h2>วิธีเล่น</h2><ul>
+        <li>ผู้เล่นมี HP 20 หมดแล้วแพ้ มานาเริ่ม 1 และเพิ่มทีละ 1 ทุกรอบ สูงสุด 10</li>
+        <li>การ์ดตัวละครมีค่าโจมตีและ HP วางลงกระดานได้ฝั่งละ 6 ตัว การ์ดเวทมี 3 ประเภท คือโจมตี ป้องกัน และช่วยเหลือ</li>
+        <li>แต่ละรอบมีฝ่ายถือสิทธิ์โจมตี สลับกันทุกรอบ ฝ่ายถือสิทธิ์ลงมือก่อน แล้วสลับกันคนละหนึ่งการกระทำ (วางการ์ดหรือผ่าน)</li>
+        <li>ฝ่ายถือสิทธิ์กดโจมตีและเลือกตัวที่จะส่งไปได้ ฝ่ายรับเลือกบล็อกได้ ตัวที่ไม่ถูกบล็อกทำดาเมจใส่ผู้เล่นโดยตรง</li>
+        <li>ตัวละครที่ตายและเวทที่ใช้แล้วไปกองทิ้ง และกลับเข้ากองจั่วตอนเริ่มรอบใหม่</li>
+      </ul></div>
+    </section>
+  </main>
+</div>
+
+<div class="modal" id="roomWin" hidden><div class="win">
+  <h2>ห้องของคุณ</h2>
+  <div class="codebox"><span class="codeTxt" id="rwCode" title="คลิกเพื่อคัดลอก"></span><button class="btn" id="rwCopy">คัดลอกรหัส</button></div>
+  <p class="hint" id="rwHint"></p>
+  <div class="slots" id="rwSlots"></div>
+  <div class="row"><button class="btn" id="rwReady" style="flex:1">พร้อม</button><button class="btn alt" id="rwLeave">ออกจากห้อง</button></div>
+</div></div>
+<div class="modal" id="packWin" hidden><div class="win wide"><h2>เปิดแพ็ก <span id="packFac"></span></h2><div class="reveal" id="packCards"></div><button class="btn" id="packClose" style="width:100%">เก็บเข้าคลัง</button></div></div>
+<div id="toast" role="status"></div>
 
 <div id="game" hidden>
   <div class="top"><span>ห้อง <b id="room"></b> · รอบที่ <b id="round"></b></span><span id="turn"></span></div>
@@ -151,7 +262,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
   <div class="hand" id="hand"></div>
 </div>
 
-<div id="banner" hidden><div><h2 id="bTitle"></h2><p id="bSub"></p><button class="btn" onclick="location.reload()">เล่นอีกครั้ง</button></div></div>
+<div id="banner" hidden><div><h2 id="bTitle"></h2><p id="bSub"></p><button class="btn" onclick="location.reload()">กลับล็อบบี้</button></div></div>
 
 <script>
 const $ = s => document.querySelector(s);
@@ -159,10 +270,14 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const FCOLOR = { us: '#3a6cc0', ussr: '#b3202a' };
 const SPELL_ICO = { attack: '⚔️', defense: '🛡️', support: '✨' };
 let ws, S = null, faction = 'us', queue = Promise.resolve();
+const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+let toastT;
+function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), 1800); }
 let mode = null, pending = null, selAtk = new Set(), blockSel = null, pairs = new Map(), known = new Set();
 
 document.querySelectorAll('.fbtn').forEach(b => b.onclick = () => {
   faction = b.dataset.f;
+  try { localStorage.setItem('hxro_faction', faction); } catch {}
   document.querySelectorAll('.fbtn').forEach(x => x.classList.toggle('on', x === b));
 });
 
@@ -201,19 +316,141 @@ function connect(then) {
   ws.onclose = () => { if (!S || !S.over) banner('การเชื่อมต่อหลุด', 'รีเฟรชหน้าเพื่อเริ่มใหม่'); };
 }
 const sendMsg = m => ws.send(JSON.stringify(m));
-function start(m) { ws && ws.readyState === 1 ? sendMsg(m) : connect(() => sendMsg(m)); }
-const nm = () => $('#name').value.trim() || 'ผู้เล่น';
-$('#create').onclick = () => start({ type: 'create', name: nm(), faction });
-$('#join').onclick = () => start({ type: 'join', name: nm(), faction, code: $('#code').value.trim().toUpperCase() });
+function start(m) { if (ws && ws.readyState === 1) sendMsg(m); else toast('การเชื่อมต่อหลุด รีเฟรชหน้าเพื่อเริ่มใหม่'); }
+try {
+  const f = localStorage.getItem('hxro_faction');
+  if (f === 'us' || f === 'ussr') { faction = f; document.querySelectorAll('.fbtn').forEach(x => x.classList.toggle('on', x.dataset.f === faction)); }
+} catch {}
+
+// ---------- แท็บ ----------
+document.querySelectorAll('.tab').forEach(t => t.onclick = () => {
+  document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x === t));
+  document.querySelectorAll('.pane').forEach(p => p.hidden = p.id !== 'p-' + t.dataset.t);
+});
+
+// ---------- บัญชี ----------
+let profile = null, lastReward = null, authMode = 'login';
+const PACK_PRICE = 20;
+document.querySelectorAll('#authTabs .chip').forEach(b => b.onclick = () => {
+  authMode = b.dataset.m;
+  document.querySelectorAll('#authTabs .chip').forEach(x => x.classList.toggle('on', x === b));
+  $('#auPw2Wrap').hidden = authMode !== 'register';
+  $('#auSubmit').textContent = authMode === 'login' ? 'เข้าสู่ระบบ' : 'สมัครและรับ $20';
+  $('#auErr').textContent = '';
+});
+$('#auSubmit').onclick = () => {
+  const username = $('#auUser').value.trim(), password = $('#auPw').value;
+  if (authMode === 'register' && password !== $('#auPw2').value) { $('#auErr').textContent = 'รหัสผ่านทั้งสองช่องไม่ตรงกัน'; return; }
+  if (!ws || ws.readyState !== 1) { $('#auErr').textContent = 'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ ลองรีเฟรชหน้า'; return; }
+  sendMsg({ type: authMode, username, password });
+};
+['#auUser', '#auPw', '#auPw2'].forEach(id => $(id).addEventListener('keydown', e => { if (e.key === 'Enter') $('#auSubmit').click(); }));
+function renderAcct() {
+  if (!profile) return;
+  $('#hUser').textContent = profile.username;
+  $('#hMoney').textContent = '$' + profile.money;
+  $('#lobbyUser').textContent = 'เล่นในชื่อ ' + profile.username;
+  $('#shMoney').textContent = '$' + profile.money;
+  document.querySelectorAll('.buy').forEach(b => b.disabled = profile.money < PACK_PRICE);
+}
+function onAuth(m) {
+  try { localStorage.setItem('hxro_token', m.token); localStorage.setItem('hxro_user', m.profile.username); } catch {}
+  profile = m.profile; draft = null;
+  $('#auth').hidden = true; if (!S) $('#app').hidden = false;
+  renderAcct(); renderInv();
+}
+$('#hLogout').onclick = () => {
+  let tk = null;
+  try { tk = localStorage.getItem('hxro_token'); localStorage.removeItem('hxro_token'); localStorage.removeItem('hxro_user'); } catch {}
+  sendMsg({ type: 'logout', token: tk }); setTimeout(() => location.reload(), 150);
+};
+
+// ---------- ร้านค้า ----------
+document.querySelectorAll('.buy').forEach(b => b.onclick = () => { b.disabled = true; sendMsg({ type: 'buy', faction: b.dataset.f }); });
+const findCard = id => { for (const f of Object.values(catalog || {})) { const c = f.cards.find(x => x.id === id); if (c) return c; } return null; };
+function showPack(m) {
+  $('#packCards').innerHTML = m.cards.map((id, i) => { const c = findCard(id); return c ? `<div class="cw" style="animation-delay:${i * 0.4}s">${cardHTML(c, 'div')}</div>` : ''; }).join('');
+  $('#packFac').textContent = catalog && catalog[m.faction] ? catalog[m.faction].name : '';
+  $('#packWin').hidden = false;
+}
+$('#packClose').onclick = () => { $('#packWin').hidden = true; };
+
+// ---------- คลังการ์ดและจัดเด็ค ----------
+let catalog = null, dbF = 'us', dbT = 'all', draft = null;
+const TLAB = { all: 'ทั้งหมด', unit: 'ตัวละคร', attack: 'เวทโจมตี', defense: 'เวทป้องกัน', support: 'เวทช่วยเหลือ' };
+fetch('/api/cards').then(r => r.json()).then(c => { catalog = c; renderInv(); }).catch(() => { $('#invGrid').textContent = 'โหลดคลังการ์ดไม่สำเร็จ'; });
+const draftTotal = () => Object.values(draft).reduce((a, b) => a + b, 0);
+function renderInv() {
+  if (!catalog || !profile) return;
+  if (!draft) {
+    const saved = profile.decks && profile.decks[dbF]; draft = {};
+    if (saved) saved.forEach(id => { draft[id] = (draft[id] || 0) + 1; }); else catalog[dbF].cards.forEach(c => { draft[c.id] = c.n; });
+  }
+  const chip = (id, label, on) => `<button class="chip ${on ? 'on' : ''}" data-id="${id}">${label}</button>`;
+  $('#fF').innerHTML = Object.entries(catalog).map(([k, f]) => chip(k, f.name, dbF === k)).join('');
+  $('#fT').innerHTML = Object.entries(TLAB).map(([k, l]) => chip(k, l, dbT === k)).join('');
+  $('#fF').querySelectorAll('.chip').forEach(b => b.onclick = () => { dbF = b.dataset.id; draft = null; renderInv(); });
+  $('#fT').querySelectorAll('.chip').forEach(b => b.onclick = () => { dbT = b.dataset.id; renderInv(); });
+  const total = draftTotal();
+  $('#dbar').innerHTML = `<span class="cnt">เด็ค ${total}/20</span><button class="btn" id="dbSave" ${total === 20 ? '' : 'disabled'}>บันทึกเด็ค</button><button class="btn alt" id="dbReset">คืนค่าเด็คเริ่มต้น</button>`;
+  $('#dbSave').onclick = () => { const deck = []; for (const [id, n] of Object.entries(draft)) for (let i = 0; i < n; i++) deck.push(id); sendMsg({ type: 'saveDeck', faction: dbF, deck }); };
+  $('#dbReset').onclick = () => sendMsg({ type: 'resetDeck', faction: dbF });
+  const items = catalog[dbF].cards.filter(c => dbT === 'all' || dbT === c.type).sort((a, b) => a.cost - b.cost);
+  $('#invGrid').innerHTML = items.map(c => `<div class="cw">${cardHTML(c, 'div')}<div class="qty"><button data-id="${c.id}" data-d="-1">−</button><b>${draft[c.id] || 0}</b><button data-id="${c.id}" data-d="1">+</button></div><div class="cap">มี ${profile.collection[c.id] || 0} ใบ</div></div>`).join('');
+  $('#invGrid').querySelectorAll('.qty button').forEach(b => b.onclick = () => {
+    const id = b.dataset.id, d = +b.dataset.d, cur = draft[id] || 0, own = profile.collection[id] || 0, nv = cur + d;
+    if (nv < 0 || nv > own || (d > 0 && draftTotal() >= 20)) return;
+    if (nv === 0) delete draft[id]; else draft[id] = nv;
+    renderInv();
+  });
+}
+
+// ---------- หน้าต่างห้อง ----------
+let roomData = null;
+async function copyCode() {
+  const code = roomData.code; let ok = false;
+  try { await navigator.clipboard.writeText(code); ok = true; } catch {
+    try { const t = document.createElement('textarea'); t.value = code; document.body.appendChild(t); t.select(); ok = document.execCommand('copy'); t.remove(); } catch {}
+  }
+  toast(ok ? 'คัดลอกรหัสห้องแล้ว' : 'คัดลอกไม่สำเร็จ ลองพิมพ์รหัสเอง');
+}
+function showRoom() {
+  const r = roomData, full = r.players.length === 2, mine = r.players[r.you];
+  $('#roomWin').hidden = false;
+  $('#rwCode').textContent = r.code;
+  $('#rwHint').textContent = full ? 'กดพร้อมทั้งสองฝ่ายเพื่อเริ่มเกม' : 'ส่งรหัสนี้ให้เพื่อนเพื่อเข้าห้อง';
+  $('#rwSlots').innerHTML = [0, 1].map(i => {
+    const p = r.players[i];
+    if (!p) return '<div class="slot empty"><div class="nm">รอผู้เล่น...</div><div class="fac">ยังไม่มีคนเข้าห้อง</div></div>';
+    return `<div class="slot ${p.ready ? 'ready' : ''}"><div class="nm">${esc(p.name)}${i === r.you ? ' (คุณ)' : ''}</div><div class="fac">${esc(p.factionName)}</div><div class="sstat">${p.ready ? '✅ พร้อมแล้ว' : '⏳ ยังไม่พร้อม'}</div></div>`;
+  }).join('');
+  const b = $('#rwReady'); b.disabled = !full; b.textContent = mine.ready ? 'ยกเลิกพร้อม' : 'พร้อม';
+}
+$('#rwCopy').onclick = copyCode; $('#rwCode').onclick = copyCode;
+$('#rwReady').onclick = () => sendMsg({ type: 'ready', ready: !roomData.players[roomData.you].ready });
+$('#rwLeave').onclick = () => { sendMsg({ type: 'leave' }); roomData = null; $('#roomWin').hidden = true; };
+$('#create').onclick = () => start({ type: 'create', faction });
+$('#join').onclick = () => start({ type: 'join', faction, code: $('#code').value.trim().toUpperCase() });
 function banner(t, s) { $('#bTitle').textContent = t; $('#bSub').textContent = s; $('#banner').hidden = false; }
 
 async function handle(m) {
-  if (m.type === 'created') $('#lobbyMsg').textContent = `สร้างห้องแล้ว ส่งรหัส ${m.code} ให้เพื่อนเพื่อเข้าร่วม`;
-  else if (m.type === 'error') $('#lobbyMsg').textContent = m.msg;
+  if (m.type === 'auth') onAuth(m);
+  else if (m.type === 'authError') {
+    try { if (m.resume) { localStorage.removeItem('hxro_token'); localStorage.removeItem('hxro_user'); } } catch {}
+    $('#auth').hidden = false; $('#app').hidden = true; $('#auErr').textContent = m.msg;
+  }
+  else if (m.type === 'profile') { profile = m.profile; renderAcct(); renderInv(); }
+  else if (m.type === 'pack') showPack(m);
+  else if (m.type === 'reward') { lastReward = m.amount; if (S && S.over) overBanner(); }
+  else if (m.type === 'deckSaved') toast('บันทึกเด็คแล้ว');
+  else if (m.type === 'deckReset') { draft = null; toast('คืนค่าเด็คเริ่มต้นแล้ว'); renderInv(); }
+  else if (m.type === 'room') { roomData = m; showRoom(); }
+  else if (m.type === 'closed') { roomData = null; $('#roomWin').hidden = true; toast('เจ้าของห้องปิดห้องแล้ว'); }
+  else if (m.type === 'error') { $('#lobbyMsg').textContent = m.msg; toast(m.msg); renderAcct(); }
   else if (m.type === 'left') banner('คู่ต่อสู้ออกจากเกม', 'ห้องนี้ปิดแล้ว');
   else if (m.type === 'state') {
     if (!S) {
-      $('#lobby').hidden = true; $('#game').hidden = false;
+      $('#roomWin').hidden = true; $('#app').hidden = true; $('#game').hidden = false;
       $('#avMe').innerHTML = figure(m.me.faction); $('#avOpp').innerHTML = figure(m.opp.faction);
       $('#plMe').style.setProperty('--fc', FCOLOR[m.me.faction]); $('#plOpp').style.setProperty('--fc', FCOLOR[m.opp.faction]);
     }
@@ -280,6 +517,10 @@ function renderBoard(el, units, mine) {
   });
 }
 
+function overBanner() {
+  const win = S.winner === S.you;
+  banner(win ? 'คุณชนะ!' : 'คุณแพ้', win ? 'HP ของคู่ต่อสู้หมดแล้ว' + (lastReward ? ` · ได้รับรางวัล $${lastReward}` : '') : 'HP ของคุณหมด');
+}
 function render() {
   const m = S.me, o = S.opp, mine = myMain();
   $('#room').textContent = S.code; $('#round').textContent = S.round;
@@ -318,7 +559,7 @@ function render() {
   ok.textContent = mode === 'attackSel' ? `ยืนยันโจมตี (${selAtk.size})` : `ยืนยันการบล็อก (${pairs.size})`;
   ok.disabled = mode === 'attackSel' && selAtk.size === 0;
 
-  if (S.over) banner(S.winner === S.you ? 'คุณชนะ!' : 'คุณแพ้', S.winner === S.you ? 'HP ของคู่ต่อสู้หมดแล้ว' : 'HP ของคุณหมด');
+  if (S.over) overBanner();
 }
 
 $('#bAtk').onclick = () => { mode = 'attackSel'; render(); };
@@ -380,6 +621,13 @@ async function playEvent(e) {
     }
   }
 }
+
+// ---------- เริ่มต้น: ต่อเซิร์ฟเวอร์ แล้วเข้าสู่ระบบอัตโนมัติถ้ามีเซสชันเดิม ----------
+connect(() => {
+  let tk = null, us = null;
+  try { tk = localStorage.getItem('hxro_token'); us = localStorage.getItem('hxro_user'); } catch {}
+  if (tk && us) sendMsg({ type: 'resume', username: us, token: tk });
+});
 </script>
 </body>
 </html>

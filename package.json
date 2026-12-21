@@ -1,8 +1,13 @@
 {
-  "name": "hxro-board-game",
-  "version": "2.0.0",
+  "name": "hxro-db-game",
+  "version": "3.1.0",
   "description": "HXRO Arena Of Freedom - เกมการ์ดกระดานต่อสู้ออนไลน์ 2 ผู้เล่น",
   "main": "server.js",
-  "scripts": { "start": "node server.js" },
-  "dependencies": { "ws": "^8.18.0" }
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "ws": "^8.18.0",
+    "pg": "^8.13.0"
+  }
 }
