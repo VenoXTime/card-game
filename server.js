@@ -45,6 +45,18 @@ const FACTIONS = {
   },
 };
 
+// บทบาทและฝ่ายของการ์ดตามเอกสาร HXRO: side = สีกรอบ (hero ฟ้า / villain แดง / other เหลือง)
+// การ์ดเวทใช้สีตามฝ่ายของเด็ค แก้ที่ตารางนี้ได้เลยถ้าอยากเปลี่ยนสีกรอบของการ์ดใบไหน
+const META = {
+  us_cadet: ['HERO', 'hero'], us_indie: ['NOMAD', 'other'], us_rescuer: ['HERO', 'hero'], us_b: ['HERO', 'hero'],
+  us_cyborg: ['AI', 'other'], us_a: ['HERO', 'hero'], us_mecha: ['MECHA', 'other'],
+  ussr_cadet: ['VILLAIN', 'villain'], ussr_soldier: ['VILLAIN', 'villain'], ussr_vet: ['VILLAIN', 'villain'],
+  ussr_proto: ['PROTOTYPE', 'other'], ussr_elite: ['VILLAIN', 'villain'], ussr_mecha: ['MECHA', 'other'],
+};
+const SPELL_ROLE = { attack: 'ATTACK', defense: 'DEFENSE', support: 'SUPPORT' };
+const FACTION_SIDE = { us: 'hero', ussr: 'villain' };
+const RANK_LABEL = { us: 'RANK', ussr: 'CLASS' };
+
 const labels = {
   dmg:  c => `ดาเมจ ${c.value} ใส่เป้าหมายศัตรู`,
   buff: c => `ตัวละครเรา +0/+${c.value}`,
@@ -53,9 +65,10 @@ const labels = {
   mana: c => `ได้มานา +${c.value} รอบนี้`,
 };
 const CARDS = {};
-for (const f of Object.values(FACTIONS)) {
+for (const [fk, f] of Object.entries(FACTIONS)) {
   for (const [id, c] of Object.entries(f.cards)) {
-    CARDS[id] = { ...c, rank: f.ranks[c.cost], text: c.type === 'unit' ? '' : labels[c.kind](c) };
+    const [role, side] = META[id] || [SPELL_ROLE[c.type], FACTION_SIDE[fk]];
+    CARDS[id] = { ...c, faction: fk, role, side, rank: f.ranks[c.cost], rankLabel: RANK_LABEL[fk], text: c.type === 'unit' ? '' : labels[c.kind](c) };
   }
 }
 
@@ -139,7 +152,21 @@ const starterDeck = f => { const d = []; for (const [id, c] of Object.entries(FA
 const starterCollection = () => { const col = {}; for (const f of Object.values(FACTIONS)) for (const [id, c] of Object.entries(f.cards)) col[id] = c.n; return col; };
 const hashPw = (pw, salt) => crypto.scryptSync(pw, salt, 64).toString('hex');
 const sha = t => crypto.createHash('sha256').update(t).digest('hex');
-const profileOf = a => ({ username: a.username, money: a.money, collection: a.collection, decks: a.decks || {} });
+const profileOf = a => ({ username: a.username, money: a.money, collection: a.collection, decks: a.decks || {}, avatarV: a.avatar ? a.avatar.v : null });
+const avatarV = p => (p.account && p.account.avatar ? p.account.avatar.v : null);
+
+// รูปโปรไฟล์: รับเป็น data URL (jpeg/png/webp) ขนาดไม่เกิน 60 KB ตรวจสัญลักษณ์ไฟล์จริงก่อนเก็บ
+const AVATAR_MAX = 60 * 1024;
+function parseAvatar(dataUrl) {
+  const m = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(String(dataUrl || ''));
+  if (!m) return null;
+  const buf = Buffer.from(m[2], 'base64');
+  if (buf.length < 100 || buf.length > AVATAR_MAX) return null;
+  const ok = (m[1] === 'image/jpeg' && buf[0] === 0xFF && buf[1] === 0xD8)
+    || (m[1] === 'image/png' && buf.subarray(0, 4).equals(Buffer.from([0x89, 0x50, 0x4E, 0x47])))
+    || (m[1] === 'image/webp' && buf.subarray(0, 4).toString() === 'RIFF' && buf.subarray(8, 12).toString() === 'WEBP');
+  return ok ? { type: m[1], data: m[2], v: Date.now() } : null;
+}
 const deckFor = (a, f) => (a && a.decks && a.decks[f]) || starterDeck(f);
 function newSession(a) {
   const token = crypto.randomBytes(24).toString('hex');
@@ -216,7 +243,7 @@ const broadcast = (room, obj) => room.players.forEach(p => send(p.ws, obj));
 
 function view(room, seat) {
   const me = room.players[seat], op = room.players[1 - seat];
-  const pub = p => ({ name: p.name, faction: p.faction, factionName: FACTIONS[p.faction].name, nexus: p.nexus, mana: p.mana, maxMana: p.maxMana, deck: p.deck.length, discard: p.discard.length, board: p.board });
+  const pub = p => ({ name: p.name, avatarV: avatarV(p), faction: p.faction, factionName: FACTIONS[p.faction].name, nexus: p.nexus, mana: p.mana, maxMana: p.maxMana, deck: p.deck.length, discard: p.discard.length, board: p.board });
   return {
     type: 'state', code: room.code, you: seat, round: room.round, token: room.token, active: room.active, phase: room.phase,
     attackers: room.attack ? room.attack.uids : [], over: room.over, winner: room.winner, nexusMax: NEXUS_HP, maxBoard: MAX_BOARD,
@@ -341,7 +368,7 @@ function makeCode() {
   return code;
 }
 function roomView(room) {
-  return { type: 'room', code: room.code, players: room.players.map(p => ({ name: p.name, faction: p.faction, factionName: FACTIONS[p.faction].name, ready: p.ready })) };
+  return { type: 'room', code: room.code, players: room.players.map(p => ({ name: p.name, avatarV: avatarV(p), faction: p.faction, factionName: FACTIONS[p.faction].name, ready: p.ready })) };
 }
 const broadcastRoom = room => room.players.forEach((p, i) => send(p.ws, { ...roomView(room), you: i }));
 
@@ -369,6 +396,18 @@ const PUBLIC = path.join(__dirname, 'public');
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css' };
 const server = http.createServer((req, res) => {
   let p = req.url.split('?')[0];
+  if (p.startsWith('/avatar/')) {
+    let key = '';
+    try { key = decodeURIComponent(p.slice(8)).toLowerCase(); } catch {}
+    if (!/^[a-z0-9_]{3,16}$/.test(key)) { res.writeHead(404); return res.end(); }
+    (cache.get(key) ? Promise.resolve(cache.get(key)) : loadAccount(key)).then(a => {
+      if (!a || !a.avatar) { res.writeHead(404); return res.end(); }
+      const buf = Buffer.from(a.avatar.data, 'base64');
+      res.writeHead(200, { 'Content-Type': a.avatar.type, 'Content-Length': buf.length, 'Cache-Control': 'public, max-age=86400' });
+      res.end(buf);
+    }).catch(() => { res.writeHead(500); res.end(); });
+    return;
+  }
   if (p === '/api/cards') {
     const out = {};
     for (const [k, f] of Object.entries(FACTIONS)) out[k] = { name: f.name, cards: Object.keys(f.cards).map(card) };
@@ -385,7 +424,7 @@ const server = http.createServer((req, res) => {
   });
 });
 
-const wss = new WebSocketServer({ server, maxPayload: 4096 });
+const wss = new WebSocketServer({ server, maxPayload: 90000 });
 const sendAuth = (ws, token) => send(ws, { type: 'auth', token, profile: profileOf(ws.account) });
 const authErr = (ws, msg, extra) => send(ws, { type: 'authError', msg, ...extra });
 
@@ -424,6 +463,7 @@ async function handleAuth(ws, m) {
 
 wss.on('connection', ws => {
   ws.room = null; ws.account = null;
+  ws.on('error', e => console.error('ws error:', e.message));   // กันเซิร์ฟเวอร์ล่มเมื่อมีคนส่งข้อมูลใหญ่เกินกำหนด
   ws.on('message', raw => {
     let m;
     try { m = JSON.parse(raw); } catch { return; }
@@ -440,6 +480,19 @@ wss.on('connection', ws => {
     if (!ws.account) return send(ws, { type: 'error', msg: 'ต้องเข้าสู่ระบบก่อน' });
     const acc = ws.account;
 
+    if (m.type === 'avatar') {
+      const now = Date.now();
+      if (ws.lastAvatar && now - ws.lastAvatar < 2000) return send(ws, { type: 'error', msg: 'เปลี่ยนรูปถี่เกินไป รอสักครู่' });
+      ws.lastAvatar = now;
+      const av = parseAvatar(m.data);
+      if (!av) return send(ws, { type: 'error', msg: 'ไฟล์รูปไม่ถูกต้อง หรือใหญ่เกิน 60 KB' });
+      acc.avatar = av; persist(acc);
+      return send(ws, { type: 'profile', profile: profileOf(acc) });
+    }
+    if (m.type === 'avatarClear') {
+      delete acc.avatar; persist(acc);
+      return send(ws, { type: 'profile', profile: profileOf(acc) });
+    }
     if (m.type === 'buy') {
       if (!FACTIONS[m.faction]) return;
       if (acc.money < PACK_PRICE) return send(ws, { type: 'error', msg: 'เงินไม่พอ' });
@@ -492,4 +545,18 @@ wss.on('connection', ws => {
 
 store.init().then(() => {
   server.listen(PORT, () => console.log(`เกมรันอยู่ที่ http://localhost:${PORT} (เก็บข้อมูลบัญชีใน ${store.label})`));
-}).catch(e => { console.error('เชื่อมต่อที่เก็บข้อมูลไม่สำเร็จ:', e.message); process.exit(1); });
+}).catch(e => {
+  console.error('เชื่อมต่อที่เก็บข้อมูลไม่สำเร็จ:', e.message);
+  const raw = process.env.DATABASE_URL || '';
+  let d = null;
+  try { const u = new URL(raw); d = { host: u.hostname, port: u.port || '5432', user: decodeURIComponent(u.username) }; } catch {}
+  if (!d) console.error('คำใบ้: อ่าน DATABASE_URL ไม่ได้ ตรวจว่าขึ้นต้นด้วย postgresql:// และรหัสผ่านไม่มีอักขระพิเศษ เช่น @ # / ? ที่ไม่ได้แปลงเป็นรหัส URL');
+  else {
+    console.error(`คำใบ้: ตอนนี้ใช้ host=${d.host} port=${d.port} user=${d.user} (ไม่แสดงรหัสผ่าน)`);
+    if (/[\[\]]/.test(raw)) console.error('คำใบ้: มีวงเล็บ [ ] ติดอยู่ในสตริง ต้องลบวงเล็บออก ให้เหลือแต่รหัสผ่านล้วน');
+    if (/\.pooler\.supabase\.com$/.test(d.host) && !d.user.includes('.')) console.error('คำใบ้: host เป็น pooler แต่ user ไม่มีส่วน .รหัสโปรเจกต์ ชื่อผู้ใช้ต้องหน้าตาแบบ postgres.xxxxxxxx');
+    if (/^db\..+\.supabase\.co$/.test(d.host)) console.error('คำใบ้: นี่คือ Direct connection (IPv6) แนะนำให้ใช้สตริงแบบ Session pooler แทน');
+    if (/password authentication failed/.test(e.message)) console.error('คำใบ้: รหัสผ่านไม่ตรง ลองกด Reset database password ใน Supabase แล้วตั้งรหัสผ่านใหม่ที่เป็นตัวอักษรกับตัวเลขล้วน');
+  }
+  process.exit(1);
+});
