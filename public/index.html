@@ -264,6 +264,26 @@ body::after{content:'';position:fixed;left:0;right:0;bottom:0;height:190px;backg
 .tip-ab p{margin:3px 0 0;font-size:15.5px;line-height:1.55;color:#eef3f7}
 .tip-meta{margin-top:10px;padding-top:9px;border-top:1px solid #ffffff1a;font-size:13px;color:#a9bac7;line-height:1.55}
 .tip-warn{color:#ffb86b}
+
+/* ---------- กองไพ่และอนิเมชันจั่ว ---------- */
+.bar{position:relative;z-index:5}   /* ปุ่มอยู่เหนือแถบมือ กันถูกบังเมื่อมือเลื่อนขึ้นมาซ้อน */
+.handrow{display:flex;align-items:flex-end;gap:6px}
+.handrow .hand{flex:1;min-width:0}
+.pile{--pw:96px;position:relative;width:calc(var(--pw) + 22px);flex:0 0 auto;margin:0 6px 14px 0;text-align:center}
+.pile .stack{position:relative;width:var(--pw);aspect-ratio:850/1150;margin:0 auto}
+.pile .stack .cback{position:absolute;left:0;top:0;width:100%}
+.pile .pcount{position:absolute;top:-10px;right:2px;z-index:5;background:var(--gold);color:#241a05;border-radius:999px;font:700 15px/1.3 Kanit,sans-serif;padding:0 10px;box-shadow:0 2px 6px #0009}
+.pile small{display:block;margin-top:8px;color:var(--mute);font-size:12px}
+.pile.mini{--pw:40px;width:auto;margin:0 4px 0 8px}
+.pile.mini .pcount{top:-8px;right:-10px;font-size:12px;padding:0 7px}
+.cback{position:relative;width:var(--w,92px);aspect-ratio:850/1150;border-radius:8px;border:2px solid var(--gold);overflow:hidden;box-shadow:0 2px 7px #000b;background:linear-gradient(160deg,var(--bk1,#1c3a63),var(--bk2,#0e1a2a))}
+.cback::before{content:'';position:absolute;inset:6%;border:1px solid #c9a24b99;border-radius:5px}
+.cback::after{content:'';position:absolute;inset:0;background-image:var(--hex);background-size:14px 24px;opacity:.2}
+.cback .emblem{position:absolute;left:17%;right:17%;top:32%;height:36%;z-index:1;filter:drop-shadow(0 0 6px #c9a24b88)}
+.cback.empty{background:none;border:2px dashed #ffffff33;box-shadow:none}
+.cback.empty::before,.cback.empty::after{display:none}
+.cback.fly{position:fixed;z-index:70;pointer-events:none;transform-origin:0 0;will-change:transform,opacity}
+@media (max-width:560px){.pile{--pw:58px;width:calc(var(--pw) + 14px)}.pile small{display:none}}
 </style>
 </head>
 <body>
@@ -376,7 +396,7 @@ body::after{content:'';position:fixed;left:0;right:0;bottom:0;height:190px;backg
   <div class="top"><span><span id="roomLbl">ห้อง</span> <b id="room"></b> · รอบที่ <b id="round"></b></span><span id="turn"></span></div>
   <section class="arena">
     <div class="side opp">
-      <div class="plate" id="plOpp"><div class="av" id="avOpp"></div><div class="info"><div class="nm" id="nameOpp"></div><div class="fac" id="facOpp"></div><div class="hp"><i id="hpOpp"></i></div><div class="hpt"><span id="hptOpp"></span><span id="mnOpp"></span><span id="miscOpp"></span></div></div></div>
+      <div class="plate" id="plOpp"><div class="av" id="avOpp"></div><div class="info"><div class="nm" id="nameOpp"></div><div class="fac" id="facOpp"></div><div class="hp"><i id="hpOpp"></i></div><div class="hpt"><span id="hptOpp"></span><span id="mnOpp"></span><span id="miscOpp"></span></div></div><div class="pile mini" id="pileOpp" title="กองจั่วของคู่ต่อสู้"><div class="stack"></div><span class="pcount" id="pcOpp">0</span></div></div>
       <div class="board" id="bOpp"></div>
     </div>
     <div class="mid" id="msg"></div>
@@ -393,7 +413,10 @@ body::after{content:'';position:fixed;left:0;right:0;bottom:0;height:190px;backg
     <button class="btn alt" id="bCancel" hidden>ยกเลิก</button>
     <button class="btn alt" id="bPass" hidden>ผ่าน</button>
   </div>
-  <div class="hand" id="hand"></div>
+  <div class="handrow">
+    <div class="hand" id="hand"></div>
+    <div class="pile" id="pileMe" title="กองจั่วของคุณ"><div class="stack"></div><span class="pcount" id="pcMe">0</span><small>กองจั่ว</small></div>
+  </div>
 </div>
 
 <div id="banner" hidden><div><h2 id="bTitle"></h2><p id="bSub"></p><button class="btn" onclick="location.reload()">กลับล็อบบี้</button> <button class="btn alt" id="bAgain" hidden>เล่นกับบอทอีกครั้ง</button></div></div>
@@ -407,6 +430,7 @@ let ws, S = null, faction = 'us', queue = Promise.resolve();
 const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 let toastT;
 function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), 1800); }
+let prevHandIds = null, prevOppHand = null;
 let mode = null, pending = null, selAtk = new Set(), blockSel = null, pairs = new Map(), known = new Set();
 
 document.querySelectorAll('.fbtn').forEach(b => b.onclick = () => {
@@ -616,6 +640,7 @@ async function handle(m) {
   else if (m.type === 'left') banner('คู่ต่อสู้ออกจากเกม', 'ห้องนี้ปิดแล้ว');
   else if (m.type === 'state') {
     if (!S) {
+      prevHandIds = null; prevOppHand = null;
       $('#roomWin').hidden = true; $('#app').hidden = true; $('#game').hidden = false;
       setPlateAv('#avMe', m.me); setPlateAv('#avOpp', m.opp);
       $('#plMe').style.setProperty('--fc', FCOLOR[m.me.faction]); $('#plOpp').style.setProperty('--fc', FCOLOR[m.opp.faction]);
@@ -691,6 +716,7 @@ function overBanner() {
 }
 function render() {
   hideTip();
+  renderPiles();
   const m = S.me, o = S.opp, mine = myMain();
   $('#roomLbl').textContent = S.practice ? 'โหมด' : 'ห้อง'; $('#room').textContent = S.practice ? 'ฝึกซ้อมกับบอท' : S.code; $('#round').textContent = S.round;
   fillPlate('Me', m); fillPlate('Opp', o);
@@ -721,6 +747,7 @@ function render() {
     };
   });
 
+  drawAnimations(m, o);
   const atkOk = mine && S.token === S.you && m.board.length > 0 && !mode;
   $('#bAtk').hidden = !atkOk;
   $('#bPass').hidden = !(mine && !mode);
@@ -880,6 +907,65 @@ document.addEventListener('touchstart', e => {
   if (!$('#tip').hidden) { suppressClickUntil = Date.now() + 600; setTimeout(hideTip, 1200); }
 }, { passive: true }));
 document.addEventListener('click', e => { if (Date.now() < suppressClickUntil && e.target.closest && e.target.closest('.fc')) { e.stopPropagation(); e.preventDefault(); } }, true);
+
+// ---------- กองไพ่ และอนิเมชันจั่วการ์ดเข้ามือ ----------
+const PILE_TINT = { us: ['#2a62b0', '#0c1d38'], ussr: ['#b02a2f', '#2a0c10'] };
+const reduceMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+function stackHTML(count) {
+  if (count <= 0) return '<div class="cback empty"></div>';
+  const n = Math.min(6, Math.ceil(count / 4));
+  return Array.from({ length: n }, (_, i) => `<div class="cback" style="transform:translate(${(i - n + 1) * 1.8}px,${(i - n + 1) * 2.2}px)"><span class="emblem">${EMBLEM}</span></div>`).join('');
+}
+function renderPiles() {
+  for (const [k, p] of [['Me', S.me], ['Opp', S.opp]]) {
+    const pile = $('#pile' + k), t = PILE_TINT[p.faction] || PILE_TINT.us;
+    pile.style.setProperty('--bk1', t[0]); pile.style.setProperty('--bk2', t[1]);
+    pile.querySelector('.stack').innerHTML = stackHTML(p.deck);
+    $('#pc' + k).textContent = p.deck;
+  }
+}
+// ดัชนีการ์ดที่เพิ่มเข้ามาในมือเทียบกับครั้งก่อน (การ์ดใหม่ต่อท้ายมือเสมอ การ์ดที่เล่นออกไปหายจากกลางมือ)
+function addedIndices(oldIds, newIds) {
+  if (!oldIds) return newIds.map((_, i) => i);
+  const left = {}; oldIds.forEach(id => { left[id] = (left[id] || 0) + 1; });
+  const out = [];
+  newIds.forEach((id, i) => { if (left[id] > 0) left[id]--; else out.push(i); });
+  return out;
+}
+function flyBack(fromEl, toRect, opts = {}) {
+  const from = fromEl.getBoundingClientRect();
+  const fly = document.createElement('div');
+  fly.className = 'cback fly';
+  fly.style.cssText = `left:${from.left}px;top:${from.top}px;width:${from.width}px;--bk1:${getComputedStyle(fromEl.closest('.pile')).getPropertyValue('--bk1')};--bk2:${getComputedStyle(fromEl.closest('.pile')).getPropertyValue('--bk2')}`;
+  fly.innerHTML = `<span class="emblem">${EMBLEM}</span>`;
+  document.body.appendChild(fly);
+  const dx = toRect.left - from.left, dy = toRect.top - from.top, sc = toRect.width / from.width;
+  const mid = `translate(${dx * 0.5}px,${dy * 0.5 - 50}px) scale(${(1 + sc) / 2}) rotate(-7deg)`;
+  const end = `translate(${dx}px,${dy}px) scale(${sc}) rotate(0deg)`;
+  const frames = [{ transform: 'translate(0,0) scale(1) rotate(0deg)', opacity: 1 }, { transform: mid, opacity: 1, offset: 0.5 }, { transform: end, opacity: opts.fade ? 0 : 1 }];
+  const a = fly.animate(frames, { duration: opts.fade ? 700 : 620, delay: opts.delay || 0, easing: 'cubic-bezier(.2,.7,.3,1)', fill: 'both' });
+  a.onfinish = () => { fly.remove(); if (opts.done) opts.done(); };
+  a.oncancel = () => { fly.remove(); if (opts.done) opts.done(); };
+}
+function drawAnimations(m, o) {
+  const ids = m.hand.map(c => c.id), added = addedIndices(prevHandIds, ids);
+  prevHandIds = ids;
+  const oppAdded = prevOppHand == null ? o.hand : Math.max(0, o.hand - prevOppHand);
+  prevOppHand = o.hand;
+  if (reduceMotion()) return;
+  const hand = $('#hand'), src = $('#pileMe .stack');
+  added.forEach((idx, n) => {
+    const target = hand.children[idx];
+    if (!target) return;
+    target.style.opacity = '0';
+    flyBack(src, target.getBoundingClientRect(), { delay: n * 150, done: () => {
+      target.style.opacity = '';
+      target.animate([{ transform: 'rotateY(90deg) scale(.9)' }, { transform: 'none' }], { duration: 280, easing: 'ease-out' });
+    } });
+  });
+  const av = $('#avOpp').getBoundingClientRect();
+  for (let n = 0; n < Math.min(oppAdded, 5); n++) flyBack($('#pileOpp .stack'), { left: av.left + av.width / 2 - 14, top: av.top + av.height / 2 - 19, width: 28 }, { delay: n * 150, fade: true });
+}
 
 // ---------- โหมดฝึกซ้อมกับบอท ----------
 let pLevel = 'normal', lastPractice = null;
