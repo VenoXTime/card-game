@@ -248,6 +248,22 @@ body::after{content:'';position:fixed;left:0;right:0;bottom:0;height:190px;backg
 #lobby select{flex:1;min-width:0;padding:12px;border-radius:10px;border:1px solid var(--line);background:#0f171e;color:var(--text);font:inherit}
 .prac{margin-top:18px;padding-top:16px;border-top:1px dashed var(--line)}
 .sub2{font-weight:600;margin-bottom:10px}.sub2 small{color:var(--mute);font-weight:400}
+
+/* ---------- กล่องอธิบายการ์ด ---------- */
+#tip{position:fixed;z-index:60;left:0;top:0;width:min(330px,92vw);pointer-events:none;background:#0d151cf6;border:1px solid var(--line);border-left:6px solid var(--tc,#3b82e0);border-radius:14px;padding:14px 16px;box-shadow:0 14px 40px #000c;font-family:Kanit,sans-serif}
+.tip-name{font-size:21px;font-weight:700;line-height:1.2}
+.tip-tags{display:flex;gap:6px;flex-wrap:wrap;margin:7px 0 11px}
+.tip-tags span{font-size:12px;padding:2px 10px;border-radius:999px;background:#ffffff16;color:#d5e0e9}
+.tip-stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:11px}
+.tip-st{background:#ffffff0e;border-radius:10px;padding:7px 11px}
+.tip-st small{display:block;color:var(--mute);font-size:12px}
+.tip-st b{font-size:25px;line-height:1.15;font-weight:700}
+.tip-st em{font-style:normal;font-size:12px;color:var(--mute);margin-left:4px}
+.tip-st.dmg b{color:#ffb3a6}.tip-st.def b{color:#a9dcff}.tip-st.good b{color:#b9f0a0}.tip-st.mana b{color:#8fc6ff}.tip-st.rk b{color:var(--gold)}
+.tip-ab small{font-size:13px;color:var(--gold);font-weight:600}
+.tip-ab p{margin:3px 0 0;font-size:15.5px;line-height:1.55;color:#eef3f7}
+.tip-meta{margin-top:10px;padding-top:9px;border-top:1px solid #ffffff1a;font-size:13px;color:#a9bac7;line-height:1.55}
+.tip-warn{color:#ffb86b}
 </style>
 </head>
 <body>
@@ -353,6 +369,7 @@ body::after{content:'';position:fixed;left:0;right:0;bottom:0;height:190px;backg
   <input type="file" id="avFile" accept="image/*" hidden>
   <div class="row" style="justify-content:center;flex-wrap:wrap"><button class="btn" id="avPick">เลือกรูป</button><button class="btn alt" id="avDel">ลบรูป</button><button class="btn alt" id="profClose">ปิด</button></div>
 </div></div>
+<div id="tip" role="tooltip" hidden></div>
 <div id="toast" role="status"></div>
 
 <div id="game" hidden>
@@ -433,7 +450,7 @@ function cardHTML(c, tag, o = {}) {
   else { s1 = [({ heal: 'HEAL', draw: 'DRAW', mana: 'MANA' })[c.kind] || 'DMG', c.value, '']; s2 = ['DEF', null, '']; }
   const slot = ([l, n, k]) => `<span class="bs bs-${l}"><i class="dg${k}${n == null ? ' nil' : ''}"><span>${n == null ? '--' : pad(n)}</span></i><i class="lbl lbl-${l}">${l}</i></span>`;
   const rk = String(c.rank || '-');
-  return `<${tag} class="fc s-${side} t-${c.type} ${o.cls || ''}" ${o.attrs || ''}>` +
+  return `<${tag} class="fc s-${side} t-${c.type} ${o.cls || ''}" data-cid="${c.id || ''}" ${o.attrs || ''}>` +
     `<div class="art"><span class="emo">${unit ? c.icon : SPELL_ICO[c.type]}</span><span class="cost">${c.cost}</span><div class="nmb">${c.text ? `<span class="eff">${c.text}</span>` : ''}<span class="nmt">${c.name}</span></div></div>` +
     `<img class="frame" src="/img/frame-${side}.png" alt="" draggable="false">` +
     `<div class="ctab"><span>${c.role || SIDE_LABEL[side]}</span></div>` +
@@ -673,6 +690,7 @@ function overBanner() {
   $('#bAgain').hidden = !S.practice;
 }
 function render() {
+  hideTip();
   const m = S.me, o = S.opp, mine = myMain();
   $('#roomLbl').textContent = S.practice ? 'โหมด' : 'ห้อง'; $('#room').textContent = S.practice ? 'ฝึกซ้อมกับบอท' : S.code; $('#round').textContent = S.round;
   fillPlate('Me', m); fillPlate('Opp', o);
@@ -774,6 +792,94 @@ async function playEvent(e) {
     }
   }
 }
+
+// ---------- กล่องอธิบายการ์ด: ชี้เมาส์ / โฟกัสคีย์บอร์ด / กดค้างบนมือถือ ----------
+const RANK_INFO = {
+  us: { E: 'เริ่มต้น (Entry)', D: 'กำลังพัฒนา (Developing)', C: 'มาตรฐาน (Competent)', B: 'พร้อมรบ (Battle-Ready)', A: 'ยอดเยี่ยม (Advanced)', S: 'สูงสุด (Superior)' },
+  ussr: { V: 'มือใหม่ (Novice)', IV: 'ฝึกฝน (Trained)', III: 'ปฏิบัติการ (Combatant)', II: 'หัวกะทิ (Elite)', I: 'ยุทธศาสตร์ (Strategic)', 0: 'พิเศษ (Special Asset)' },
+};
+const TYPE_TH = { unit: 'ตัวละคร', attack: 'เวทโจมตี', defense: 'เวทป้องกัน', support: 'เวทช่วยเหลือ' };
+const SIDE_COLOR = { hero: '#3b82e0', villain: '#d6382c', other: '#f0b922' };
+const FAC_TH = { us: 'H.E.R.O.', ussr: 'S.T.A.R.' };
+function abilityText(c) {
+  if (c.type === 'unit') return `ตัวละครที่วางลงกระดาน (ฝั่งละไม่เกิน 6 ตัว) ใช้บุกเมื่อถือสิทธิ์โจมตี หรือบล็อกตอนเป็นฝ่ายรับ ทำดาเมจเท่าค่าโจมตี ตายเมื่อ HP หมด ยังไม่มีความสามารถพิเศษ`;
+  if (c.kind === 'dmg') return `ทำดาเมจ ${c.value} ให้ตัวละครฝ่ายตรงข้าม 1 ตัว หรือให้ผู้เล่นฝ่ายตรงข้ามโดยตรง (เลือกเป้าหมายตอนใช้) ถ้าโดนตัวละครที่ HP ไม่เกิน ${c.value} จะตายทันที`;
+  if (c.kind === 'buff') return `เพิ่ม HP ให้ตัวละครของคุณ 1 ตัว +${c.value} ถาวร (ค่าโจมตีไม่เปลี่ยน) ช่วยให้ตัวละครรอดจากการโจมตีหรือบล็อกได้ดีขึ้น`;
+  if (c.kind === 'heal') return `ผู้เล่นของคุณฟื้น HP ${c.value} (HP สูงสุด 20)`;
+  if (c.kind === 'draw') return `จั่วการ์ดเพิ่ม ${c.value} ใบ (มือถือได้สูงสุด 10 ใบ)`;
+  if (c.kind === 'mana') return `ได้มานาเพิ่ม +${c.value} ในรอบนี้ ใช้ได้เฉพาะรอบนี้ ช่วยให้ลงการ์ดแพงได้เร็วขึ้น`;
+  return c.text || '';
+}
+function tipStats(c, atk, hp, live) {
+  const st = [];
+  const base = (v, b) => live && v !== b ? `ฐาน ${b}` : '';
+  if (c.type === 'unit') { st.push(['พลังโจมตี (DMG)', atk, 'dmg', base(atk, c.atk)]); st.push(['พลังชีวิต (DEF)', hp, 'def', base(hp, c.hp)]); }
+  else if (c.kind === 'dmg') st.push(['ดาเมจ (DMG)', c.value, 'dmg', '']);
+  else if (c.kind === 'buff') st.push(['เพิ่ม HP (DEF)', '+' + c.value, 'def', '']);
+  else if (c.kind === 'heal') st.push(['ฟื้น HP (HEAL)', c.value, 'good', '']);
+  else if (c.kind === 'draw') st.push(['จั่วการ์ด (DRAW)', c.value, 'good', '']);
+  else if (c.kind === 'mana') st.push(['มานาเพิ่ม (MANA)', '+' + c.value, 'mana', '']);
+  st.push(['ค่ามานาที่ใช้', c.cost, 'mana', '']);
+  st.push([c.rankLabel || 'RANK', c.rank, 'rk', '']);
+  return st;
+}
+let tipTimer = null, tipEl = null, lastTouch = 0, suppressClickUntil = 0, pressT = null;
+function hideTip() { clearTimeout(tipTimer); tipEl = null; const t = $('#tip'); if (t) t.hidden = true; }
+function showTip(el) {
+  const c = findCard(el.dataset.cid);
+  if (!c) return;
+  const uid = el.dataset.uid;
+  const live = uid && S ? [...S.me.board, ...S.opp.board].find(u => String(u.uid) === uid) : null;
+  const atk = live ? live.atk : c.atk, hp = live ? live.hp : c.hp;
+  const rk = (RANK_INFO[c.faction] || {})[c.rank] || '';
+  const rare = c.cost <= 2 ? 'ธรรมดา' : c.cost <= 4 ? 'หายาก' : 'หายากมาก';
+  const notes = [];
+  if (live && hp < c.hp) notes.push(`<span class="tip-warn">บาดเจ็บ: HP เหลือ ${hp} จาก ${c.hp}</span>`);
+  if (live && S) notes.push(S.opp.board.includes(live) ? 'ตัวละครของฝ่ายตรงข้าม' : 'ตัวละครของคุณ');
+  if (el.closest('#hand') && S) {
+    if (c.cost > S.me.mana) notes.push(`<span class="tip-warn">ใช้ไม่ได้ตอนนี้: มานาไม่พอ (มี ${S.me.mana} ต้องใช้ ${c.cost})</span>`);
+    else if (S.active !== S.you || S.phase !== 'main') notes.push('ยังไม่ถึงตาที่คุณจะวางการ์ดได้');
+  }
+  if (c.type !== 'unit') notes.push('ใช้แล้วไปกองทิ้ง และกลับเข้ากองจั่วตอนเริ่มรอบใหม่');
+  const t = $('#tip');
+  t.style.setProperty('--tc', SIDE_COLOR[c.side] || SIDE_COLOR.other);
+  t.innerHTML =
+    `<div class="tip-name">${c.name}</div>` +
+    `<div class="tip-tags"><span>${c.role || ''}</span><span>${TYPE_TH[c.type]}</span><span>${FAC_TH[c.faction] || ''}</span><span>ความหายาก: ${rare}</span></div>` +
+    `<div class="tip-stats">${tipStats(c, atk, hp, live).map(([l, v, k, b]) => `<div class="tip-st ${k}"><small>${l}</small><b>${v}</b>${b ? `<em>${b}</em>` : ''}</div>`).join('')}</div>` +
+    `<div class="tip-ab"><small>ความสามารถ</small><p>${abilityText(c)}</p></div>` +
+    `<div class="tip-meta">${rk ? `${c.rankLabel} ${c.rank}: ${rk}<br>` : ''}${notes.join('<br>')}</div>`;
+  t.hidden = false;
+  const r = el.getBoundingClientRect(), tw = t.offsetWidth, th = t.offsetHeight, vw = innerWidth, vh = innerHeight, gap = 12;
+  let x, y;
+  if (el.closest('#hand') || vw < 700) { x = r.left + r.width / 2 - tw / 2; y = r.top - th - gap; if (y < 8) y = r.bottom + gap; }
+  else { x = r.right + gap; if (x + tw > vw - 8) x = r.left - tw - gap; y = r.top; }
+  t.style.left = Math.max(8, Math.min(vw - tw - 8, x)) + 'px';
+  t.style.top = Math.max(8, Math.min(vh - th - 8, y)) + 'px';
+}
+document.addEventListener('mouseover', e => {
+  if (Date.now() - lastTouch < 800) return;
+  const el = e.target.closest && e.target.closest('.fc');
+  if (!el || el.closest('#played') || el === tipEl) return;
+  hideTip(); tipEl = el; tipTimer = setTimeout(() => showTip(el), 170);
+});
+document.addEventListener('mouseout', e => {
+  const el = e.target.closest && e.target.closest('.fc');
+  if (el && !(e.relatedTarget && el.contains(e.relatedTarget))) hideTip();
+});
+document.addEventListener('focusin', e => { const el = e.target.closest && e.target.closest('.fc'); if (el) { hideTip(); tipEl = el; showTip(el); } });
+document.addEventListener('focusout', hideTip);
+document.addEventListener('touchstart', e => {
+  lastTouch = Date.now();
+  const el = e.target.closest && e.target.closest('.fc');
+  clearTimeout(pressT);
+  if (el && !el.closest('#played')) pressT = setTimeout(() => { tipEl = el; showTip(el); suppressClickUntil = Date.now() + 5000; }, 420);
+}, { passive: true });
+['touchend', 'touchcancel', 'touchmove'].forEach(ev => document.addEventListener(ev, () => {
+  lastTouch = Date.now(); clearTimeout(pressT);
+  if (!$('#tip').hidden) { suppressClickUntil = Date.now() + 600; setTimeout(hideTip, 1200); }
+}, { passive: true }));
+document.addEventListener('click', e => { if (Date.now() < suppressClickUntil && e.target.closest && e.target.closest('.fc')) { e.stopPropagation(); e.preventDefault(); } }, true);
 
 // ---------- โหมดฝึกซ้อมกับบอท ----------
 let pLevel = 'normal', lastPractice = null;
