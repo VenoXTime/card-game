@@ -199,7 +199,7 @@ function validDeck(a, f, deck) {
 
 // รางวัลผู้ชนะ: สุ่ม 15-40 ดอลลาร์ (ต้องเป็นบัญชีที่ล็อกอิน)
 function award(room) {
-  if (room.rewarded || room.winner == null) return;
+  if (room.rewarded || room.winner == null || room.practice) return;   // โหมดฝึกซ้อมไม่ให้รางวัล
   room.rewarded = true;
   const w = room.players[room.winner];
   if (!w.account) return;
@@ -245,13 +245,17 @@ function view(room, seat) {
   const me = room.players[seat], op = room.players[1 - seat];
   const pub = p => ({ name: p.name, avatarV: avatarV(p), faction: p.faction, factionName: FACTIONS[p.faction].name, nexus: p.nexus, mana: p.mana, maxMana: p.maxMana, deck: p.deck.length, discard: p.discard.length, board: p.board });
   return {
-    type: 'state', code: room.code, you: seat, round: room.round, token: room.token, active: room.active, phase: room.phase,
+    type: 'state', code: room.code, you: seat, practice: !!room.practice, round: room.round, token: room.token, active: room.active, phase: room.phase,
     attackers: room.attack ? room.attack.uids : [], over: room.over, winner: room.winner, nexusMax: NEXUS_HP, maxBoard: MAX_BOARD,
     me: { ...pub(me), hand: me.hand.map(card) },
     opp: { ...pub(op), hand: op.hand.length },
   };
 }
-const broadcastState = room => room.players.forEach((p, i) => send(p.ws, view(room, i)));
+const broadcastState = room => {
+  room.rev = (room.rev || 0) + 1;
+  room.players.forEach((p, i) => send(p.ws, view(room, i)));
+  if (room.practice) scheduleBot(room);
+};
 
 function sweep(p) {
   p.board = p.board.filter(u => { if (u.hp <= 0) { p.discard.push(u.id); return false; } return true; });
@@ -360,6 +364,125 @@ function block(room, seat, pairs) {
   resolveCombat(room, pairs);
 }
 
+// ---------- บอท (โหมดฝึกซ้อม) ----------
+// ใช้ฟังก์ชันเล่นชุดเดียวกับผู้เล่นจริง บอทจึงเล่นตามกติกาเหมือนกันทุกอย่างและไม่เห็นไพ่ในมือของผู้เล่น
+const BOT_LEVELS = {
+  easy:   { label: 'ง่าย',  noise: 18, passChance: 0.3, blockChance: 0.4, delay: 1100 },
+  normal: { label: 'ปกติ', noise: 3,  passChance: 0,   blockChance: 1,   delay: 900 },
+  hard:   { label: 'ยาก',  noise: 0,  passChance: 0,   blockChance: 1,   delay: 800, lookahead: true },
+};
+function makeBot(faction, level) {
+  const f = FACTIONS[faction] ? faction : 'us', lv = BOT_LEVELS[level] ? level : 'normal';
+  return { ws: { readyState: 1, send() {} }, account: null, bot: true, level: lv, name: `บอท (${BOT_LEVELS[lv].label})`, faction: f, ready: true,
+    nexus: NEXUS_HP, mana: 0, maxMana: 0, deck: shuffle(starterDeck(f)), hand: [], discard: [], board: [] };
+}
+const costOf = u => CARDS[u.id].cost;
+
+function botAttackPlan(room, seat, cfg) {
+  const me = room.players[seat], op = room.players[1 - seat];
+  if (room.token !== seat || !me.board.length) return null;
+  const mine = me.board, enemy = op.board;
+  const sorted = [...mine].sort((a, b) => b.atk - a.atk);
+  if (sorted.slice(enemy.length).reduce((t, u) => t + u.atk, 0) >= op.nexus) return { uids: mine.map(u => u.uid), s: 900 };   // ชนะได้ในรอบนี้
+  if (cfg.noise >= 18) { const pick = mine.filter(() => Math.random() < 0.5); return pick.length ? { uids: pick.map(u => u.uid), s: 15 } : null; }
+  if (cfg.lookahead) {   // ระดับยาก: ลองทุกชุดผู้โจมตี สมมติว่าฝ่ายรับบล็อกดีที่สุด แล้วเลือกชุดที่ได้เปรียบสุด
+    const val = u => u.atk + u.hp + costOf(u) * 1.5;
+    let best = null;
+    for (let mask = 1; mask < (1 << mine.length); mask++) {
+      const sub = mine.filter((_, i) => mask & (1 << i));
+      const saved = room.attack; room.attack = { uids: sub.map(u => u.uid) };
+      const pairs = botBlock(room, 1 - seat, { blockChance: 1 }).pairs; room.attack = saved;
+      let sc = 0;
+      for (const a of sub) {
+        const pr = pairs.find(q => q[0] === a.uid), b = pr && enemy.find(e => e.uid === pr[1]);
+        if (b) { if (b.atk >= a.hp) sc -= val(a); if (a.atk >= b.hp) sc += val(b); }
+        else sc += a.atk * (op.nexus <= 12 ? 1.6 : 0.9);
+      }
+      if (!best || sc > best.sc) best = { sc, uids: sub.map(u => u.uid) };
+    }
+    const need = room.round > 8 ? Math.max(-8, 3 - (room.round - 8)) : 3;   // ยิ่งเกมยาว ยิ่งกล้าบุก กันเกมนิ่งค้าง
+    return best && best.sc > need ? { uids: best.uids, s: 15 + best.sc } : null;
+  }
+  const safe = mine.filter(u => !enemy.some(e => e.atk >= u.hp && u.atk < e.hp));   // ไม่มีศัตรูที่ฆ่าเราได้โดยที่เราฆ่ามันไม่ได้
+  return safe.length ? { uids: safe.map(u => u.uid), s: 15 + safe.reduce((t, u) => t + u.atk, 0) } : null;
+}
+
+function botBlock(room, seat, cfg) {
+  const me = room.players[seat], att = room.players[1 - seat];
+  const attackers = room.attack.uids.map(uid => att.board.find(x => x.uid === uid)).filter(Boolean).sort((a, b) => b.atk - a.atk);
+  if (Math.random() > cfg.blockChance) return { type: 'block', pairs: [] };
+  const free = [...me.board], pairs = [], done = new Set();
+  const take = (a, b) => { pairs.push([a.uid, b.uid]); free.splice(free.indexOf(b), 1); done.add(a.uid); };
+  const cheapest = list => list.sort((x, y) => costOf(x) - costOf(y))[0];
+  for (const a of attackers) { const c = cheapest(free.filter(b => b.atk >= a.hp && b.hp > a.atk)); if (c) take(a, c); }   // ฆ่าและรอด
+  for (const a of attackers) { if (done.has(a.uid)) continue; const c = cheapest(free.filter(b => b.atk >= a.hp && costOf(b) <= costOf(a) + 1)); if (c) take(a, c); }   // แลกที่ไม่เสียเปรียบ
+  for (const a of attackers) { if (done.has(a.uid)) continue; const c = cheapest(free.filter(b => b.hp > a.atk)); if (c) take(a, c); }   // รับได้โดยไม่ตาย
+  let incoming = attackers.filter(a => !done.has(a.uid)).reduce((t, a) => t + a.atk, 0);
+  for (const a of attackers) {   // กันตาย: ถ้าดาเมจที่เหลือจะทำให้ HP หมด ให้ใช้ตัวที่ถูกที่สุดมาบล็อก
+    if (incoming < me.nexus || !free.length) break;
+    if (done.has(a.uid)) continue;
+    take(a, cheapest(free)); incoming -= a.atk;
+  }
+  return { type: 'block', pairs };
+}
+
+function botDecide(room, seat) {
+  const me = room.players[seat], op = room.players[1 - seat], cfg = BOT_LEVELS[me.level] || BOT_LEVELS.normal;
+  if (room.phase === 'block') return botBlock(room, seat, cfg);
+  const plan = botAttackPlan(room, seat, cfg);
+  if (plan && plan.s >= 900) return { type: 'attack', uids: plan.uids };
+  const cands = [], add = (a, sc) => { if (sc > 0) cands.push({ a, s: sc + Math.random() * cfg.noise }); };
+  me.hand.forEach((id, index) => {
+    const c = CARDS[id];
+    if (c.cost > me.mana) return;
+    if (c.type === 'unit') { if (me.board.length < MAX_BOARD) add({ type: 'play', index }, 20 + c.atk + c.hp + c.cost); return; }
+    if (c.kind === 'dmg') {
+      if (c.value >= op.nexus) add({ type: 'play', index, target: { kind: 'nexus' } }, 1000);
+      for (const u of op.board) if (c.value >= u.hp) add({ type: 'play', index, target: { kind: 'unit', uid: u.uid } }, 18 + (u.atk + u.hp) * 1.5 - c.cost);
+      add({ type: 'play', index, target: { kind: 'nexus' } }, op.board.length ? 2 + c.value * 0.5 : 6 + c.value);
+    } else if (c.kind === 'buff') {
+      for (const u of me.board) add({ type: 'play', index, target: { kind: 'unit', uid: u.uid } }, 8 + u.atk * 1.2 + (op.board.some(e => e.atk >= u.hp && e.atk < u.hp + c.value) ? 6 : 0));
+    } else if (c.kind === 'heal') {
+      const missing = NEXUS_HP - me.nexus;
+      if (missing >= c.value - 1) add({ type: 'play', index }, 8 + missing + (me.nexus <= 10 ? 10 : 0));
+    } else if (c.kind === 'draw') {
+      if (me.hand.length <= 7) add({ type: 'play', index }, 10 + (me.hand.length <= 3 ? 6 : 0));
+    } else if (c.kind === 'mana') {
+      if (me.hand.some(h => CARDS[h].cost > me.mana && CARDS[h].cost <= me.mana + c.value)) add({ type: 'play', index }, 40);
+    }
+  });
+  cands.sort((a, b) => b.s - a.s);
+  const best = cands[0];
+  if (best && best.s >= 1000) return best.a;
+  if (Math.random() < cfg.passChance) return { type: 'pass' };
+  if (best && best.s >= 10) return best.a;
+  if (plan) return { type: 'attack', uids: plan.uids };
+  if (best && best.s >= 5) return best.a;
+  return { type: 'pass' };
+}
+
+function botApply(room, seat, a) {
+  if (a.type === 'play') play(room, seat, a.index, a.target);
+  else if (a.type === 'attack') attack(room, seat, a.uids);
+  else if (a.type === 'block') block(room, seat, a.pairs);
+  else pass(room, seat);
+}
+
+// บอทในห้องฝึกซ้อมอยู่ที่ที่นั่ง 1 ทำงานหลังหน่วงเวลาให้ผู้เล่นตามทัน
+function scheduleBot(room) {
+  if (room.botTimer || room.over || room.active !== 1 || (room.phase !== 'main' && room.phase !== 'block')) return;
+  const cfg = BOT_LEVELS[room.players[1].level] || BOT_LEVELS.normal;
+  room.botTimer = setTimeout(() => {
+    room.botTimer = null;
+    if (room.over || room.active !== 1) return;
+    const rev = room.rev;
+    try { botApply(room, 1, botDecide(room, 1)); } catch (e) { console.error('bot error', e.message); }
+    if (room.rev === rev && !room.over && room.active === 1) {   // ถ้าการกระทำไม่มีผล ให้ผ่าน/ไม่บล็อก กันเกมค้าง
+      if (room.phase === 'block') block(room, 1, []); else pass(room, 1);
+    }
+  }, (cfg.delay + Math.random() * 400) * (Number(process.env.BOT_DELAY_SCALE) || 1));
+}
+
 const rooms = new Map();
 function makeCode() {
   const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
@@ -387,6 +510,7 @@ function leave(ws) {
     }
     return;
   }
+  clearTimeout(room.botTimer);
   rooms.delete(room.code);
   const other = room.players.find(p => p.ws !== ws);
   if (other) { send(other.ws, { type: 'left' }); other.ws.room = null; }
@@ -517,6 +641,16 @@ wss.on('connection', ws => {
       return send(ws, { type: 'profile', profile: profileOf(acc) });
     }
 
+    if (m.type === 'practice') {
+      if (ws.room) { if (ws.room.over || !ws.room.started) leave(ws); else return; }
+      const level = BOT_LEVELS[m.level] ? m.level : 'normal';
+      const f = FACTIONS[m.faction] ? m.faction : 'us';
+      const bf = FACTIONS[m.botFaction] ? m.botFaction : (f === 'us' ? 'ussr' : 'us');
+      const r = { code: makeCode(), players: [makePlayer(ws, null, f), makeBot(bf, level)], started: true, practice: true, round: 1, token: 0, active: 0, passes: 0, phase: 'main', attack: null, over: false, winner: null };
+      rooms.set(r.code, r); ws.room = r; ws.seat = 0;
+      startRound(r, true); broadcastState(r);
+      return;
+    }
     if (m.type === 'create' && !room) {
       const r = { code: makeCode(), players: [makePlayer(ws, null, m.faction)], started: false, round: 1, token: 0, active: 0, passes: 0, phase: 'main', attack: null, over: false, winner: null };
       rooms.set(r.code, r);
@@ -543,20 +677,23 @@ wss.on('connection', ws => {
   ws.on('close', () => { leave(ws); unbind(ws); });
 });
 
-store.init().then(() => {
-  server.listen(PORT, () => console.log(`เกมรันอยู่ที่ http://localhost:${PORT} (เก็บข้อมูลบัญชีใน ${store.label})`));
-}).catch(e => {
-  console.error('เชื่อมต่อที่เก็บข้อมูลไม่สำเร็จ:', e.message);
-  const raw = process.env.DATABASE_URL || '';
-  let d = null;
-  try { const u = new URL(raw); d = { host: u.hostname, port: u.port || '5432', user: decodeURIComponent(u.username) }; } catch {}
-  if (!d) console.error('คำใบ้: อ่าน DATABASE_URL ไม่ได้ ตรวจว่าขึ้นต้นด้วย postgresql:// และรหัสผ่านไม่มีอักขระพิเศษ เช่น @ # / ? ที่ไม่ได้แปลงเป็นรหัส URL');
-  else {
-    console.error(`คำใบ้: ตอนนี้ใช้ host=${d.host} port=${d.port} user=${d.user} (ไม่แสดงรหัสผ่าน)`);
-    if (/[\[\]]/.test(raw)) console.error('คำใบ้: มีวงเล็บ [ ] ติดอยู่ในสตริง ต้องลบวงเล็บออก ให้เหลือแต่รหัสผ่านล้วน');
-    if (/\.pooler\.supabase\.com$/.test(d.host) && !d.user.includes('.')) console.error('คำใบ้: host เป็น pooler แต่ user ไม่มีส่วน .รหัสโปรเจกต์ ชื่อผู้ใช้ต้องหน้าตาแบบ postgres.xxxxxxxx');
-    if (/^db\..+\.supabase\.co$/.test(d.host)) console.error('คำใบ้: นี่คือ Direct connection (IPv6) แนะนำให้ใช้สตริงแบบ Session pooler แทน');
-    if (/password authentication failed/.test(e.message)) console.error('คำใบ้: รหัสผ่านไม่ตรง ลองกด Reset database password ใน Supabase แล้วตั้งรหัสผ่านใหม่ที่เป็นตัวอักษรกับตัวเลขล้วน');
-  }
-  process.exit(1);
-});
+if (require.main === module) {
+  store.init().then(() => {
+    server.listen(PORT, () => console.log(`เกมรันอยู่ที่ http://localhost:${PORT} (เก็บข้อมูลบัญชีใน ${store.label})`));
+  }).catch(e => {
+    console.error('เชื่อมต่อที่เก็บข้อมูลไม่สำเร็จ:', e.message);
+    const raw = process.env.DATABASE_URL || '';
+    let d = null;
+    try { const u = new URL(raw); d = { host: u.hostname, port: u.port || '5432', user: decodeURIComponent(u.username) }; } catch {}
+    if (!d) console.error('คำใบ้: อ่าน DATABASE_URL ไม่ได้ ตรวจว่าขึ้นต้นด้วย postgresql:// และรหัสผ่านไม่มีอักขระพิเศษ เช่น @ # / ? ที่ไม่ได้แปลงเป็นรหัส URL');
+    else {
+      console.error(`คำใบ้: ตอนนี้ใช้ host=${d.host} port=${d.port} user=${d.user} (ไม่แสดงรหัสผ่าน)`);
+      if (/[\[\]]/.test(raw)) console.error('คำใบ้: มีวงเล็บ [ ] ติดอยู่ในสตริง ต้องลบวงเล็บออก ให้เหลือแต่รหัสผ่านล้วน');
+      if (/\.pooler\.supabase\.com$/.test(d.host) && !d.user.includes('.')) console.error('คำใบ้: host เป็น pooler แต่ user ไม่มีส่วน .รหัสโปรเจกต์ ชื่อผู้ใช้ต้องหน้าตาแบบ postgres.xxxxxxxx');
+      if (/^db\..+\.supabase\.co$/.test(d.host)) console.error('คำใบ้: นี่คือ Direct connection (IPv6) แนะนำให้ใช้สตริงแบบ Session pooler แทน');
+      if (/password authentication failed/.test(e.message)) console.error('คำใบ้: รหัสผ่านไม่ตรง ลองกด Reset database password ใน Supabase แล้วตั้งรหัสผ่านใหม่ที่เป็นตัวอักษรกับตัวเลขล้วน');
+    }
+    process.exit(1);
+  });
+}
+module.exports = { FACTIONS, CARDS, MAX_BOARD, NEXUS_HP, makeBot, startRound, play, pass, attack, block, botDecide, botApply, rooms };

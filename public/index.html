@@ -245,6 +245,9 @@ body::after{content:'';position:fixed;left:0;right:0;bottom:0;height:190px;backg
 .mid{border-top:1px solid #ffffff1a;border-bottom:1px solid #ffffff1a;background:#0b121966;margin:6px 0}
 @media (max-width:820px){.au-wrap,.lb{grid-template-columns:1fr}.ttl{font-size:58px}.ttl span{font-size:26px}}
 @media (max-width:560px){.hc{--w:104px}.fc.unit{--w:80px}.grid .fc{--w:150px}.reveal .fc{--w:130px}.board{min-height:128px}}
+#lobby select{flex:1;min-width:0;padding:12px;border-radius:10px;border:1px solid var(--line);background:#0f171e;color:var(--text);font:inherit}
+.prac{margin-top:18px;padding-top:16px;border-top:1px dashed var(--line)}
+.sub2{font-weight:600;margin-bottom:10px}.sub2 small{color:var(--mute);font-weight:400}
 </style>
 </head>
 <body>
@@ -295,6 +298,11 @@ body::after{content:'';position:fixed;left:0;right:0;bottom:0;height:190px;backg
         <div class="row">
           <input id="code" placeholder="รหัสห้อง 4 ตัว" maxlength="4" style="margin:0">
           <button class="btn alt" id="join">เข้าห้อง</button>
+        </div>
+        <div class="prac">
+          <div class="sub2">🎯 โหมดฝึกซ้อม <small>(เล่นกับบอท ไม่ได้รับรางวัล)</small></div>
+          <div class="chips" id="lvChips"><button class="chip" data-l="easy">ง่าย</button><button class="chip on" data-l="normal">ปกติ</button><button class="chip" data-l="hard">ยาก</button></div>
+          <div class="row"><select id="botFac" aria-label="ฝ่ายของบอท"><option value="opp">บอทใช้ฝ่ายตรงข้าม</option><option value="us">บอทใช้ H.E.R.O.</option><option value="ussr">บอทใช้ S.T.A.R.</option></select><button class="btn red" id="practice">เล่นกับบอท</button></div>
         </div>
         <div id="lobbyMsg"></div>
       </div>
@@ -348,7 +356,7 @@ body::after{content:'';position:fixed;left:0;right:0;bottom:0;height:190px;backg
 <div id="toast" role="status"></div>
 
 <div id="game" hidden>
-  <div class="top"><span>ห้อง <b id="room"></b> · รอบที่ <b id="round"></b></span><span id="turn"></span></div>
+  <div class="top"><span><span id="roomLbl">ห้อง</span> <b id="room"></b> · รอบที่ <b id="round"></b></span><span id="turn"></span></div>
   <section class="arena">
     <div class="side opp">
       <div class="plate" id="plOpp"><div class="av" id="avOpp"></div><div class="info"><div class="nm" id="nameOpp"></div><div class="fac" id="facOpp"></div><div class="hp"><i id="hpOpp"></i></div><div class="hpt"><span id="hptOpp"></span><span id="mnOpp"></span><span id="miscOpp"></span></div></div></div>
@@ -371,7 +379,7 @@ body::after{content:'';position:fixed;left:0;right:0;bottom:0;height:190px;backg
   <div class="hand" id="hand"></div>
 </div>
 
-<div id="banner" hidden><div><h2 id="bTitle"></h2><p id="bSub"></p><button class="btn" onclick="location.reload()">กลับล็อบบี้</button></div></div>
+<div id="banner" hidden><div><h2 id="bTitle"></h2><p id="bSub"></p><button class="btn" onclick="location.reload()">กลับล็อบบี้</button> <button class="btn alt" id="bAgain" hidden>เล่นกับบอทอีกครั้ง</button></div></div>
 
 <script>
 const $ = s => document.querySelector(s);
@@ -660,11 +668,13 @@ function renderBoard(el, units, mine) {
 
 function overBanner() {
   const win = S.winner === S.you;
-  banner(win ? 'คุณชนะ!' : 'คุณแพ้', win ? 'HP ของคู่ต่อสู้หมดแล้ว' + (lastReward ? ` · ได้รับรางวัล $${lastReward}` : '') : 'HP ของคุณหมด');
+  if (S.practice) banner(win ? 'ชนะบอท!' : 'บอทชนะ', 'โหมดฝึกซ้อม ไม่ได้รับรางวัล');
+  else banner(win ? 'คุณชนะ!' : 'คุณแพ้', win ? 'HP ของคู่ต่อสู้หมดแล้ว' + (lastReward ? ` · ได้รับรางวัล $${lastReward}` : '') : 'HP ของคุณหมด');
+  $('#bAgain').hidden = !S.practice;
 }
 function render() {
   const m = S.me, o = S.opp, mine = myMain();
-  $('#room').textContent = S.code; $('#round').textContent = S.round;
+  $('#roomLbl').textContent = S.practice ? 'โหมด' : 'ห้อง'; $('#room').textContent = S.practice ? 'ฝึกซ้อมกับบอท' : S.code; $('#round').textContent = S.round;
   fillPlate('Me', m); fillPlate('Opp', o);
   const iAmDef = S.phase === 'block' && S.active === S.you;
   $('#turn').className = (mine || iAmDef) && !S.over ? 'mine' : '';
@@ -764,6 +774,24 @@ async function playEvent(e) {
     }
   }
 }
+
+// ---------- โหมดฝึกซ้อมกับบอท ----------
+let pLevel = 'normal', lastPractice = null;
+document.querySelectorAll('#lvChips .chip').forEach(b => b.onclick = () => {
+  pLevel = b.dataset.l;
+  document.querySelectorAll('#lvChips .chip').forEach(x => x.classList.toggle('on', x === b));
+});
+$('#practice').onclick = () => {
+  const bf = $('#botFac').value;
+  lastPractice = { faction, level: pLevel, botFaction: bf === 'opp' ? (faction === 'us' ? 'ussr' : 'us') : bf };
+  start({ type: 'practice', ...lastPractice });
+};
+$('#bAgain').onclick = () => {   // เล่นกับบอทอีกครั้ง: รีเซ็ตหน้าจอแล้วเริ่มเกมใหม่ด้วยค่าเดิม
+  if (!lastPractice) return;
+  $('#banner').hidden = true; S = null; mode = null; lastReward = null;
+  $('#hand').innerHTML = ''; $('#bOpp').innerHTML = ''; $('#bMe').innerHTML = '';
+  sendMsg({ type: 'practice', ...lastPractice });
+};
 
 // ---------- โปรไฟล์: เลือกและย่อรูป ----------
 $('#hAvBtn').onclick = () => { if (!profile) return; $('#profBig').innerHTML = avHTML(profile.username, profile.avatarV, 'avc xl'); $('#profName').textContent = profile.username; $('#profWin').hidden = false; };
